@@ -115,10 +115,27 @@ export async function rateRecipe(
   return { avg_rating: avg, rating_count: count };
 }
 
+export function sanitizeHttpsUrl(url: string | null | undefined): string | null {
+  const trimmed = url?.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'https:') return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 export async function createCommunityRecipe(
   userId: string,
   input: CreateRecipeInput
 ): Promise<Recipe> {
+  const safeImageUrl = sanitizeHttpsUrl(input.image_url);
+  if (input.image_url?.trim() && !safeImageUrl) {
+    throw new Error('La URL de la imagen debe comenzar con https:// y ser válida.');
+  }
+
   const { data, error } = await supabase
     .from('recipes')
     .insert({
@@ -127,7 +144,7 @@ export async function createCommunityRecipe(
       title: input.title.trim(),
       goal: input.goal,
       meal_type: input.meal_type,
-      image_url: input.image_url?.trim() || null,
+      image_url: safeImageUrl,
       prep_minutes: input.prep_minutes,
       calories: input.calories,
       protein_g: input.protein_g,

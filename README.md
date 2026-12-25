@@ -50,6 +50,7 @@ GymHabs/
 ├── lib/                 # Supabase client, domain modules, notifications, backups
 ├── providers/           # AuthProvider & ThemeProvider contexts
 ├── supabase/migrations/ # PostgreSQL schema, indexes, RLS policies & triggers
+├── __tests__/           # Vitest unit tests (habits, gym, notifications, security)
 └── types/               # Strict TypeScript database models
 ```
 
@@ -64,14 +65,19 @@ GymHabs/
    npm install
    ```
 2. **Configure environment variables:**
-   Copy `.env.example` to `.env` and add your Supabase project URL and publishable key (`EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`).
+   Copy `.env.example` to `.env` and add your Supabase project URL and publishable key (`EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_KEY`).
 3. **Apply the database schema:**
    Run `supabase/migrations/0001_initial_schema.sql` in your Supabase SQL Editor.
-4. **Start the app:**
+4. **Run tests & typecheck:**
+   ```bash
+   npm test
+   npm run typecheck
+   ```
+5. **Start the app:**
    ```bash
    npm start
    ```
-5. **Build Android APK (EAS):**
+6. **Build Android APK (EAS):**
    ```bash
    npm run build:apk
    ```

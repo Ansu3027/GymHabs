@@ -32,24 +32,47 @@ export default function LoginScreen() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
+  const formatAuthError = (rawMessage: string): string => {
+    const lower = rawMessage.toLowerCase();
+    if (lower.includes('invalid login credentials')) {
+      return 'Correo o contraseña incorrectos.';
+    }
+    if (lower.includes('email not confirmed')) {
+      return 'Debes confirmar tu correo antes de iniciar sesión.';
+    }
+    if (lower.includes('user already registered')) {
+      return 'Ya existe una cuenta registrada con este correo.';
+    }
+    if (lower.includes('rate limit') || lower.includes('too many requests')) {
+      return 'Demasiados intentos. Espera un momento e inténtalo de nuevo.';
+    }
+    return 'No se pudo completar la autenticación. Verifica tus datos e intenta de nuevo.';
+  };
+
   const handleSubmit = async () => {
     setErrorMsg(null);
     setInfoMsg(null);
 
-    if (!email.trim() || !password) {
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail || !password) {
       setErrorMsg('Ingresa tu correo y contraseña.');
       return;
     }
-    if (password.length < 6) {
-      setErrorMsg('La contraseña debe tener al menos 6 caracteres.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setErrorMsg('Ingresa un correo electrónico válido.');
+      return;
+    }
+    const minLen = mode === 'signup' ? 8 : 6;
+    if (password.length < minLen) {
+      setErrorMsg(`La contraseña debe tener al menos ${minLen} caracteres.`);
       return;
     }
 
     setSubmitting(true);
     try {
       if (mode === 'login') {
-        const { error } = await signIn(email, password);
-        if (error) setErrorMsg(error);
+        const { error } = await signIn(trimmedEmail, password);
+        if (error) setErrorMsg(formatAuthError(error));
       } else {
         const leakCheck = await checkLeakedPassword(password);
         if (leakCheck.leaked) {
@@ -58,9 +81,13 @@ export default function LoginScreen() {
           );
           return;
         }
-        const { error, needsConfirmation } = await signUp(email, password, displayName);
+        const { error, needsConfirmation } = await signUp(
+          trimmedEmail,
+          password,
+          displayName
+        );
         if (error) {
-          setErrorMsg(error);
+          setErrorMsg(formatAuthError(error));
         } else if (needsConfirmation) {
           setInfoMsg(
             'Cuenta creada. Revisa tu correo para confirmar tu cuenta y luego inicia sesión.'
@@ -199,7 +226,7 @@ export default function LoginScreen() {
               value={password}
               onChangeText={setPassword}
               secureTextEntry={!showPassword}
-              placeholder="Mínimo 6 caracteres"
+              placeholder={mode === 'signup' ? 'Mínimo 8 caracteres' : 'Tu contraseña'}
               placeholderTextColor={theme.textMuted}
               style={[styles.passwordInput, { color: theme.text }]}
             />

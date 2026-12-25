@@ -169,36 +169,55 @@ export async function updateCustomExercise(
   return data as Exercise;
 }
 
+const ALLOWED_EXERCISE_MEDIA_MIMES: Record<string, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'video/mp4': 'mp4',
+  'video/quicktime': 'mov',
+};
+
+const MAX_EXERCISE_MEDIA_BYTES = 50 * 1024 * 1024; // 50 MB
+
 export async function uploadExerciseMedia(
   userId: string,
   localUri: string,
   mimeType: string
 ): Promise<{ storagePath: string; mediaType: MediaType }> {
-  const extFromMime: Record<string, string> = {
-    'image/jpeg': 'jpg',
-    'image/png': 'png',
-    'image/webp': 'webp',
-    'image/gif': 'gif',
-    'video/mp4': 'mp4',
-    'video/quicktime': 'mov',
-  };
-  const ext = extFromMime[mimeType] || (mimeType.startsWith('video/') ? 'mp4' : 'jpg');
+  const normalizedMime = mimeType.trim().toLowerCase();
+  const ext = ALLOWED_EXERCISE_MEDIA_MIMES[normalizedMime];
+  if (!ext) {
+    throw new Error(
+      'Formato de archivo no permitido. Usa JPG, PNG, WebP, GIF, MP4 o MOV.'
+    );
+  }
+  if (!localUri || !localUri.trim()) {
+    throw new Error('Ruta de archivo inválida.');
+  }
+
   const mediaType: MediaType =
-    mimeType === 'image/gif'
+    normalizedMime === 'image/gif'
       ? 'gif'
-      : mimeType.startsWith('video/')
+      : normalizedMime.startsWith('video/')
         ? 'video'
         : 'image';
 
-  const storagePath = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const storagePath = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
 
   const response = await fetch(localUri);
   const arrayBuffer = await response.arrayBuffer();
+  if (arrayBuffer.byteLength === 0) {
+    throw new Error('El archivo seleccionado está vacío.');
+  }
+  if (arrayBuffer.byteLength > MAX_EXERCISE_MEDIA_BYTES) {
+    throw new Error('El archivo supera el límite máximo de 50 MB.');
+  }
 
   const { error } = await supabase.storage
     .from('exercise-media')
     .upload(storagePath, arrayBuffer, {
-      contentType: mimeType,
+      contentType: normalizedMime,
       upsert: true,
     });
 

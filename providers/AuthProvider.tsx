@@ -32,7 +32,15 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
-function parseUrlParams(url: string): Record<string, string> {
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+export function parseUrlParams(url: string): Record<string, string> {
   const params: Record<string, string> = {};
   const queryPart = url.split('?')[1]?.split('#')[0] ?? '';
   const hashPart = url.split('#')[1] ?? '';
@@ -40,13 +48,24 @@ function parseUrlParams(url: string): Record<string, string> {
   for (const part of [queryPart, hashPart]) {
     if (!part) continue;
     for (const pair of part.split('&')) {
-      const [k, v] = pair.split('=');
-      if (k && v !== undefined) {
-        params[decodeURIComponent(k)] = decodeURIComponent(v);
-      }
+      const eqIdx = pair.indexOf('=');
+      if (eqIdx <= 0) continue;
+      const k = pair.slice(0, eqIdx);
+      const v = pair.slice(eqIdx + 1);
+      params[safeDecode(k)] = safeDecode(v);
     }
   }
   return params;
+}
+
+export function isValidAuthCallbackUrl(url: string | null): boolean {
+  if (!url) return false;
+  const normalized = url.trim().toLowerCase();
+  const hasAllowedScheme =
+    normalized.startsWith('gymhabs://') ||
+    normalized.startsWith('exp://') ||
+    normalized.startsWith('https://');
+  return hasAllowedScheme && normalized.includes('auth/callback');
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -116,7 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const handleAuthCallbackUrl = useCallback(async (url: string | null) => {
-    if (!url || !url.includes('auth/callback')) return;
+    if (!isValidAuthCallbackUrl(url) || !url) return;
     const params = parseUrlParams(url);
 
     if (params.provider_token) {
@@ -125,17 +144,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     if (params.access_token && params.refresh_token) {
-      await supabase.auth.setSession({
+      const { error } = await supabase.auth.setSession({
         access_token: params.access_token,
         refresh_token: params.refresh_token,
       });
+      if (error) {
+        console.warn('[GymHabs] Error estableciendo sesión desde deep link');
+      }
       return;
     }
 
     if (params.code) {
-      const { data: exchangeData } = await supabase.auth.exchangeCodeForSession(
+      const { data: exchangeData, error } = await supabase.auth.exchangeCodeForSession(
         params.code
       );
+      if (error) {
+        console.warn('[GymHabs] Error intercambiando código de autenticación');
+        return;
+      }
       if (exchangeData?.session?.provider_token) {
         setGoogleToken(exchangeData.session.provider_token);
         await saveGoogleProviderToken(exchangeData.session.provider_token);

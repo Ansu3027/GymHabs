@@ -217,68 +217,84 @@ export async function restoreFromGoogleDrive(
   return restoreBackupPayload(userId, payload);
 }
 
-export async function restoreBackupPayload(
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function sanitizeRows(
+  rows: unknown,
   userId: string,
-  payload: GymHabsBackupPayload
-): Promise<{ restoredCounts: { habits: number; routines: number; activities: number } }> {
-  if (!payload?.data) {
+  extra?: Record<string, unknown>
+): Record<string, unknown>[] {
+  if (!Array.isArray(rows)) return [];
+  const out: Record<string, unknown>[] = [];
+  for (const row of rows) {
+    if (!isPlainObject(row)) continue;
+    const clean: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(row)) {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype') {
+        continue;
+      }
+      clean[key] = val;
+    }
+    out.push({ ...clean, ...extra, user_id: userId });
+  }
+  return out;
+}
+
+export function validateBackupPayload(payload: unknown): GymHabsBackupPayload {
+  if (!isPlainObject(payload) || !isPlainObject(payload.data)) {
     throw new Error('El archivo de respaldo no tiene un formato válido.');
   }
+  if (typeof payload.version !== 'number' || payload.version !== 1) {
+    throw new Error('Versión de respaldo no soportada.');
+  }
+  return payload as unknown as GymHabsBackupPayload;
+}
 
-  const withUser = (rows: Record<string, unknown>[]) =>
-    rows.map((r) => ({ ...r, user_id: userId }));
+export async function restoreBackupPayload(
+  userId: string,
+  rawPayload: GymHabsBackupPayload
+): Promise<{ restoredCounts: { habits: number; routines: number; activities: number } }> {
+  const payload = validateBackupPayload(rawPayload);
 
-  if (payload.data.habits?.length) {
-    await supabase.from('habits').upsert(withUser(payload.data.habits), { onConflict: 'id' });
-  }
-  if (payload.data.habit_logs?.length) {
-    await supabase
-      .from('habit_logs')
-      .upsert(withUser(payload.data.habit_logs), { onConflict: 'id' });
-  }
-  if (payload.data.custom_exercises?.length) {
-    await supabase
-      .from('exercises')
-      .upsert(
-        payload.data.custom_exercises.map((e) => ({
-          ...e,
-          user_id: userId,
-          is_custom: true,
-        })),
-        { onConflict: 'id' }
-      );
-  }
-  if (payload.data.routines?.length) {
-    await supabase
-      .from('routines')
-      .upsert(withUser(payload.data.routines), { onConflict: 'id' });
-  }
-  if (payload.data.routine_exercises?.length) {
-    await supabase
-      .from('routine_exercises')
-      .upsert(withUser(payload.data.routine_exercises), { onConflict: 'id' });
-  }
-  if (payload.data.workout_sessions?.length) {
-    await supabase
-      .from('workout_sessions')
-      .upsert(withUser(payload.data.workout_sessions), { onConflict: 'id' });
-  }
-  if (payload.data.workout_sets?.length) {
-    await supabase
-      .from('workout_sets')
-      .upsert(withUser(payload.data.workout_sets), { onConflict: 'id' });
-  }
-  if (payload.data.activities?.length) {
-    await supabase
-      .from('activities')
-      .upsert(withUser(payload.data.activities), { onConflict: 'id' });
+  const habits = sanitizeRows(payload.data.habits, userId);
+  const habitLogs = sanitizeRows(payload.data.habit_logs, userId);
+  const customExercises = sanitizeRows(payload.data.custom_exercises, userId, {
+    is_custom: true,
+  });
+  const routines = sanitizeRows(payload.data.routines, userId);
+  const routineExercises = sanitizeRows(payload.data.routine_exercises, userId);
+  const workoutSessions = sanitizeRows(payload.data.workout_sessions, userId);
+  const workoutSets = sanitizeRows(payload.data.workout_sets, userId);
+  const activities = sanitizeRows(payload.data.activities, userId);
+
+  const tables: { name: string; rows: Record<string, unknown>[] }[] = [
+    { name: 'habits', rows: habits },
+    { name: 'habit_logs', rows: habitLogs },
+    { name: 'exercises', rows: customExercises },
+    { name: 'routines', rows: routines },
+    { name: 'routine_exercises', rows: routineExercises },
+    { name: 'workout_sessions', rows: workoutSessions },
+    { name: 'workout_sets', rows: workoutSets },
+    { name: 'activities', rows: activities },
+  ];
+
+  for (const table of tables) {
+    if (table.rows.length === 0) continue;
+    const { error } = await supabase
+      .from(table.name)
+      .upsert(table.rows, { onConflict: 'id' });
+    if (error) {
+      throw new Error(`Error restaurando ${table.name}: ${error.message}`);
+    }
   }
 
   return {
     restoredCounts: {
-      habits: payload.data.habits?.length ?? 0,
-      routines: payload.data.routines?.length ?? 0,
-      activities: payload.data.activities?.length ?? 0,
+      habits: habits.length,
+      routines: routines.length,
+      activities: activities.length,
     },
   };
 }
