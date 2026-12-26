@@ -1,4 +1,5 @@
-import { ArrowLeft, Eye, EyeOff, MailCheck } from 'lucide-react-native';
+import { useRouter } from 'expo-router';
+import { ArrowLeft, Check, Eye, EyeOff, MailCheck } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,6 +20,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { useAppTheme } from '@/providers/ThemeProvider';
 
 export default function LoginScreen() {
+  const router = useRouter();
   const { theme, accent } = useAppTheme();
   const { signIn, signUp, verifySignUpOtp, resendSignUpOtp, signInWithGoogle } =
     useAuth();
@@ -27,6 +29,7 @@ export default function LoginScreen() {
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [otpCode, setOtpCode] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
   const [resending, setResending] = useState(false);
@@ -118,6 +121,12 @@ export default function LoginScreen() {
     const minLen = mode === 'signup' ? 8 : 6;
     if (password.length < minLen) {
       setErrorMsg(`La contraseña debe tener al menos ${minLen} caracteres.`);
+      return;
+    }
+    if (mode === 'signup' && !acceptedLegal) {
+      setErrorMsg(
+        'Debes aceptar la Política de Privacidad, los Términos de Uso y el Aviso de Salud para crear tu cuenta.'
+      );
       return;
     }
 
@@ -402,6 +411,44 @@ export default function LoginScreen() {
           )}
         </View>
 
+        {mode === 'signup' && (
+          <View style={styles.legalConsentRow}>
+            <Pressable
+              onPress={() => setAcceptedLegal((prev) => !prev)}
+              hitSlop={8}
+              style={[
+                styles.legalCheckbox,
+                {
+                  borderColor: acceptedLegal ? Palette.habit : theme.cardBorder,
+                  backgroundColor: acceptedLegal ? Palette.habit : theme.inputBg,
+                },
+              ]}>
+              {acceptedLegal && <Check size={14} color="#FFFFFF" strokeWidth={3} />}
+            </Pressable>
+            <Text style={[styles.legalConsentText, { color: theme.textMuted }]}>
+              Acepto la{' '}
+              <Text
+                onPress={() => router.push('/legal?tab=privacy' as never)}
+                style={[styles.legalLink, { color: accent }]}>
+                Política de Privacidad
+              </Text>
+              , los{' '}
+              <Text
+                onPress={() => router.push('/legal?tab=terms' as never)}
+                style={[styles.legalLink, { color: accent }]}>
+                Términos de Uso
+              </Text>{' '}
+              y el{' '}
+              <Text
+                onPress={() => router.push('/legal?tab=health' as never)}
+                style={[styles.legalLink, { color: accent }]}>
+                Aviso de Salud
+              </Text>
+              .
+            </Text>
+          </View>
+        )}
+
         {errorMsg && <Text style={styles.errorText}>{errorMsg}</Text>}
         {infoMsg && <Text style={styles.infoText}>{infoMsg}</Text>}
 
@@ -460,6 +507,26 @@ export default function LoginScreen() {
         )}
           </>
         )}
+      </View>
+
+      <View style={styles.legalFooter}>
+        <Pressable onPress={() => router.push('/legal?tab=privacy' as never)}>
+          <Text style={[styles.legalFooterLink, { color: theme.textMuted }]}>
+            Privacidad
+          </Text>
+        </Pressable>
+        <Text style={[styles.legalFooterDot, { color: theme.textMuted }]}>·</Text>
+        <Pressable onPress={() => router.push('/legal?tab=terms' as never)}>
+          <Text style={[styles.legalFooterLink, { color: theme.textMuted }]}>
+            Términos
+          </Text>
+        </Pressable>
+        <Text style={[styles.legalFooterDot, { color: theme.textMuted }]}>·</Text>
+        <Pressable onPress={() => router.push('/legal?tab=health' as never)}>
+          <Text style={[styles.legalFooterLink, { color: theme.textMuted }]}>
+            Aviso de Salud
+          </Text>
+        </Pressable>
       </View>
     </KeyboardAvoidingView>
   );
@@ -561,4 +628,30 @@ const styles = StyleSheet.create({
   resendText: { fontSize: 14, fontWeight: '700' },
   backLink: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4 },
   backLinkText: { fontSize: 13, fontWeight: '600' },
+  legalConsentRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    marginTop: 2,
+  },
+  legalCheckbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 1,
+  },
+  legalConsentText: { flex: 1, fontSize: 12, lineHeight: 18 },
+  legalLink: { fontWeight: '700', textDecorationLine: 'underline' },
+  legalFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 18,
+  },
+  legalFooterLink: { fontSize: 12, fontWeight: '600' },
+  legalFooterDot: { fontSize: 12 },
 });

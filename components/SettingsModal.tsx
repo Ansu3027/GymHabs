@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import {
   BellRing,
   Check,
@@ -5,12 +6,16 @@ import {
   CloudDownload,
   CloudUpload,
   ExternalLink,
+  FileText,
   HardDriveDownload,
   HardDriveUpload,
+  HeartPulse,
   Moon,
   Palette as PaletteIcon,
   RefreshCw,
+  Scale,
   Share2,
+  ShieldCheck,
   Smartphone,
   Sun,
   Volume2,
@@ -64,6 +69,7 @@ interface SettingsModalProps {
 }
 
 export function SettingsModal({ visible, onClose }: SettingsModalProps) {
+  const router = useRouter();
   const { theme, themeMode, accent, setThemeMode, setAccentColor } = useAppTheme();
   const { user, profile, googleToken, signInWithGoogle, refreshProfile } = useAuth();
 
@@ -837,6 +843,85 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
             </View>
           </View>
           )}
+
+          {/* 7. Legal y Privacidad */}
+          <View style={styles.section}>
+            <View style={styles.labelRow}>
+              <ShieldCheck size={15} color={accent} />
+              <Text style={[styles.label, { color: theme.textMuted }]}>
+                Legal y Privacidad
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.driveCard,
+                { backgroundColor: theme.card, borderColor: theme.cardBorder },
+              ]}>
+              <Text style={[styles.driveMeta, { color: theme.textMuted }]}>
+                Consulta cómo protegemos tus datos, los términos de uso, el aviso de salud y las licencias.
+              </Text>
+              <View style={styles.row}>
+                <Pressable
+                  onPress={() => {
+                    onClose();
+                    router.push('/legal?tab=privacy' as never);
+                  }}
+                  style={[
+                    styles.helperBtn,
+                    { backgroundColor: theme.bg, borderColor: theme.cardBorder },
+                  ]}>
+                  <ShieldCheck size={14} color={accent} />
+                  <Text style={[styles.helperBtnText, { color: theme.text }]}>
+                    Privacidad
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    onClose();
+                    router.push('/legal?tab=terms' as never);
+                  }}
+                  style={[
+                    styles.helperBtn,
+                    { backgroundColor: theme.bg, borderColor: theme.cardBorder },
+                  ]}>
+                  <FileText size={14} color={accent} />
+                  <Text style={[styles.helperBtnText, { color: theme.text }]}>
+                    Términos
+                  </Text>
+                </Pressable>
+              </View>
+              <View style={styles.row}>
+                <Pressable
+                  onPress={() => {
+                    onClose();
+                    router.push('/legal?tab=health' as never);
+                  }}
+                  style={[
+                    styles.helperBtn,
+                    { backgroundColor: theme.bg, borderColor: theme.cardBorder },
+                  ]}>
+                  <HeartPulse size={14} color={accent} />
+                  <Text style={[styles.helperBtnText, { color: theme.text }]}>
+                    Aviso de Salud
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    onClose();
+                    router.push('/legal?tab=licenses' as never);
+                  }}
+                  style={[
+                    styles.helperBtn,
+                    { backgroundColor: theme.bg, borderColor: theme.cardBorder },
+                  ]}>
+                  <Scale size={14} color={accent} />
+                  <Text style={[styles.helperBtnText, { color: theme.text }]}>
+                    Licencias
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
 
           <Pressable
             onPress={handleSavePrefs}

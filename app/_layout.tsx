@@ -62,7 +62,8 @@ function RootLayoutNav() {
     if (loading) return;
 
     const inAuthGroup = segments[0] === '(auth)';
-    if (!session && !inAuthGroup) {
+    const isPublicRoute = (segments[0] as string) === 'legal';
+    if (!session && !inAuthGroup && !isPublicRoute) {
       router.replace('/(auth)/login');
     } else if (session && inAuthGroup) {
       router.replace('/(tabs)');
@@ -90,6 +91,7 @@ function RootLayoutNav() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="workout" options={{ presentation: 'fullScreenModal' }} />
         <Stack.Screen name="recipes" />
+        <Stack.Screen name="legal" />
       </Stack>
     </ThemeProvider>
   );

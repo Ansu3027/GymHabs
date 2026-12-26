@@ -84,6 +84,13 @@ GymHabs/
 
 ---
 
+## Legal & Security
+
+- [Privacy Policy / Política de Privacidad](./PRIVACY_POLICY.md)
+- [Terms of Service & Health Disclaimer](./TERMS_OF_SERVICE.md)
+- [Security Policy](./SECURITY.md)
+- [MIT License](./LICENSE)
+
 ## Releases
 
 Check the [Releases](https://github.com/Ansu3027/GymHabs/releases) tab for versioned snapshots (`v1.0.0`) and Android APK builds.
