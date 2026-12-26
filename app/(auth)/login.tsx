@@ -1,5 +1,5 @@
-import { Eye, EyeOff } from 'lucide-react-native';
-import React, { useState } from 'react';
+import { ArrowLeft, Eye, EyeOff, MailCheck } from 'lucide-react-native';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -20,17 +20,29 @@ import { useAppTheme } from '@/providers/ThemeProvider';
 
 export default function LoginScreen() {
   const { theme, accent } = useAppTheme();
-  const { signIn, signUp, signInWithGoogle } = useAuth();
+  const { signIn, signUp, verifySignUpOtp, resendSignUpOtp, signInWithGoogle } =
+    useAuth();
 
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [mode, setMode] = useState<'login' | 'signup' | 'verify'>('login');
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resending, setResending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
 
   const formatAuthError = (rawMessage: string): string => {
     const lower = rawMessage.toLowerCase();
@@ -38,15 +50,56 @@ export default function LoginScreen() {
       return 'Correo o contraseña incorrectos.';
     }
     if (lower.includes('email not confirmed')) {
-      return 'Debes confirmar tu correo antes de iniciar sesión.';
+      return 'Tu correo aún no está confirmado. Ingresa el código de 6 dígitos que enviamos a tu correo.';
     }
     if (lower.includes('user already registered')) {
       return 'Ya existe una cuenta registrada con este correo.';
     }
-    if (lower.includes('rate limit') || lower.includes('too many requests')) {
-      return 'Demasiados intentos. Espera un momento e inténtalo de nuevo.';
+    if (lower.includes('token has expired') || lower.includes('invalid') || lower.includes('otp')) {
+      return 'El código es incorrecto o ya expiró. Revisa tu correo o solicita uno nuevo.';
+    }
+    if (lower.includes('rate limit') || lower.includes('too many requests') || lower.includes('security purposes')) {
+      return 'Demasiados intentos. Espera 60 segundos e inténtalo de nuevo.';
     }
     return 'No se pudo completar la autenticación. Verifica tus datos e intenta de nuevo.';
+  };
+
+  const handleVerifyOtp = async () => {
+    setErrorMsg(null);
+    setInfoMsg(null);
+    const cleaned = otpCode.replace(/\D/g, '');
+    if (cleaned.length !== 6) {
+      setErrorMsg('Ingresa el código de 6 dígitos enviado a tu correo.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const { error } = await verifySignUpOtp(email.trim(), cleaned);
+      if (error) {
+        setErrorMsg(formatAuthError(error));
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResendOtp = async () => {
+    if (resendCooldown > 0 || resending) return;
+    setErrorMsg(null);
+    setInfoMsg(null);
+    setResending(true);
+    try {
+      const { error } = await resendSignUpOtp(email.trim());
+      if (error) {
+        setErrorMsg(formatAuthError(error));
+      } else {
+        setInfoMsg('Enviamos un nuevo código de 6 dígitos a tu correo.');
+        setResendCooldown(60);
+      }
+    } finally {
+      setResending(false);
+    }
   };
 
   const handleSubmit = async () => {
@@ -72,7 +125,13 @@ export default function LoginScreen() {
     try {
       if (mode === 'login') {
         const { error } = await signIn(trimmedEmail, password);
-        if (error) setErrorMsg(formatAuthError(error));
+        if (error) {
+          setErrorMsg(formatAuthError(error));
+          if (error.toLowerCase().includes('email not confirmed')) {
+            setOtpCode('');
+            setMode('verify');
+          }
+        }
       } else {
         const leakCheck = await checkLeakedPassword(password);
         if (leakCheck.leaked) {
@@ -89,10 +148,12 @@ export default function LoginScreen() {
         if (error) {
           setErrorMsg(formatAuthError(error));
         } else if (needsConfirmation) {
+          setOtpCode('');
+          setResendCooldown(60);
           setInfoMsg(
-            'Cuenta creada. Revisa tu correo para confirmar tu cuenta y luego inicia sesión.'
+            'Te enviamos un código de 6 dígitos a tu correo. Ingrésalo aquí para activar tu cuenta.'
           );
-          setMode('login');
+          setMode('verify');
         }
       }
     } finally {
@@ -133,6 +194,99 @@ export default function LoginScreen() {
           styles.card,
           { backgroundColor: theme.card, borderColor: theme.cardBorder },
         ]}>
+        {mode === 'verify' ? (
+          <>
+            <View style={styles.verifyHeader}>
+              <View style={[styles.verifyIconWrap, { backgroundColor: Palette.habit + '20' }]}>
+                <MailCheck size={28} color={Palette.habit} />
+              </View>
+              <Text style={[styles.verifyTitle, { color: theme.text }]}>
+                Verifica tu correo
+              </Text>
+              <Text style={[styles.verifySubtitle, { color: theme.textMuted }]}>
+                Ingresa el código de 6 dígitos que enviamos a{' '}
+                <Text style={{ color: theme.text, fontWeight: '700' }}>
+                  {email.trim()}
+                </Text>
+              </Text>
+            </View>
+
+            <View style={styles.field}>
+              <Text style={[styles.label, { color: theme.textMuted }]}>
+                Código de verificación
+              </Text>
+              <TextInput
+                value={otpCode}
+                onChangeText={(txt) => setOtpCode(txt.replace(/\D/g, '').slice(0, 6))}
+                keyboardType="number-pad"
+                maxLength={6}
+                placeholder="000000"
+                placeholderTextColor={theme.textMuted}
+                textContentType="oneTimeCode"
+                autoComplete="one-time-code"
+                style={[
+                  styles.otpInput,
+                  {
+                    backgroundColor: theme.inputBg,
+                    color: theme.text,
+                    borderColor: theme.cardBorder,
+                  },
+                ]}
+              />
+            </View>
+
+            {errorMsg && <Text style={styles.errorText}>{errorMsg}</Text>}
+            {infoMsg && <Text style={styles.infoText}>{infoMsg}</Text>}
+
+            <Pressable
+              onPress={handleVerifyOtp}
+              disabled={submitting}
+              style={({ pressed }) => [
+                styles.submitBtn,
+                {
+                  backgroundColor: Palette.habit,
+                  opacity: submitting || pressed ? 0.8 : 1,
+                },
+              ]}>
+              {submitting ? (
+                <ActivityIndicator color="#FFFFFF" />
+              ) : (
+                <Text style={styles.submitText}>Confirmar y entrar</Text>
+              )}
+            </Pressable>
+
+            <View style={styles.verifyActions}>
+              <Pressable
+                onPress={handleResendOtp}
+                disabled={resendCooldown > 0 || resending}
+                style={({ pressed }) => ({
+                  opacity: resendCooldown > 0 || resending || pressed ? 0.55 : 1,
+                })}>
+                <Text style={[styles.resendText, { color: accent }]}>
+                  {resending
+                    ? 'Enviando...'
+                    : resendCooldown > 0
+                      ? `Reenviar código en ${resendCooldown}s`
+                      : 'Reenviar código'}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => {
+                  setMode('login');
+                  setErrorMsg(null);
+                  setInfoMsg(null);
+                }}
+                style={styles.backLink}>
+                <ArrowLeft size={14} color={theme.textMuted} />
+                <Text style={[styles.backLinkText, { color: theme.textMuted }]}>
+                  Volver al inicio de sesión
+                </Text>
+              </Pressable>
+            </View>
+          </>
+        ) : (
+          <>
         <View style={styles.switchRow}>
           <Pressable
             onPress={() => {
@@ -304,6 +458,8 @@ export default function LoginScreen() {
             </Pressable>
           </>
         )}
+          </>
+        )}
       </View>
     </KeyboardAvoidingView>
   );
@@ -381,4 +537,28 @@ const styles = StyleSheet.create({
     fontWeight: '900',
   },
   googleBtnText: { fontSize: 15, fontWeight: '700' },
+  verifyHeader: { alignItems: 'center', gap: 8, marginBottom: 4 },
+  verifyIconWrap: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  verifyTitle: { fontSize: 20, fontWeight: '800' },
+  verifySubtitle: { fontSize: 13, textAlign: 'center', lineHeight: 19 },
+  otpInput: {
+    borderWidth: 1,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: 10,
+    textAlign: 'center',
+  },
+  verifyActions: { alignItems: 'center', gap: 12, marginTop: 4 },
+  resendText: { fontSize: 14, fontWeight: '700' },
+  backLink: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 4 },
+  backLinkText: { fontSize: 13, fontWeight: '600' },
 });

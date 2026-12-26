@@ -25,6 +25,8 @@ interface AuthContextValue {
     password: string,
     displayName?: string
   ) => Promise<{ error: string | null; needsConfirmation: boolean }>;
+  verifySignUpOtp: (email: string, code: string) => Promise<{ error: string | null }>;
+  resendSignUpOtp: (email: string) => Promise<{ error: string | null }>;
   signInWithGoogle: () => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
@@ -201,6 +203,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const verifySignUpOtp = useCallback(
+    async (email: string, code: string): Promise<{ error: string | null }> => {
+      const { error } = await supabase.auth.verifyOtp({
+        email: email.trim(),
+        token: code.trim(),
+        type: 'signup',
+      });
+      return { error: error ? error.message : null };
+    },
+    []
+  );
+
+  const resendSignUpOtp = useCallback(
+    async (email: string): Promise<{ error: string | null }> => {
+      const { error } = await supabase.auth.resend({
+        type: 'signup',
+        email: email.trim(),
+      });
+      return { error: error ? error.message : null };
+    },
+    []
+  );
+
   const signInWithGoogle = useCallback(async (): Promise<{ error: string | null }> => {
     try {
       const redirectTo =
@@ -295,6 +320,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         loading,
         signIn,
         signUp,
+        verifySignUpOtp,
+        resendSignUpOtp,
         signInWithGoogle,
         signOut,
         refreshProfile,
