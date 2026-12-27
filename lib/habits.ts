@@ -2,6 +2,15 @@ import {
   cancelHabitReminders,
   scheduleHabitReminders,
 } from '@/lib/notifications';
+import {
+  enqueueOfflineOperation,
+  isNetworkError,
+  loadOfflineCache,
+  markOffline,
+  markOnline,
+  saveOfflineCache,
+  withOfflineReadCache,
+} from '@/lib/offlineSync';
 import { supabase } from '@/lib/supabase';
 import {
   type ActivityCategory,
@@ -157,42 +166,48 @@ export function computeHabitStats(
 }
 
 export async function fetchHabitsWithStats(userId: string): Promise<HabitWithStats[]> {
-  const sinceDate = getLocalDateKey(addDays(new Date(), -90));
+  return withOfflineReadCache(
+    `habits_${userId}`,
+    async () => {
+      const sinceDate = getLocalDateKey(addDays(new Date(), -90));
 
-  const [habitsRes, logsRes] = await Promise.all([
-    supabase
-      .from('habits')
-      .select('*')
-      .eq('user_id', userId)
-      .eq('is_archived', false)
-      .order('created_at', { ascending: true }),
-    supabase
-      .from('habit_logs')
-      .select('*')
-      .eq('user_id', userId)
-      .gte('log_date', sinceDate)
-      .order('log_date', { ascending: false }),
-  ]);
+      const [habitsRes, logsRes] = await Promise.all([
+        supabase
+          .from('habits')
+          .select('*')
+          .eq('user_id', userId)
+          .eq('is_archived', false)
+          .order('created_at', { ascending: true }),
+        supabase
+          .from('habit_logs')
+          .select('*')
+          .eq('user_id', userId)
+          .gte('log_date', sinceDate)
+          .order('log_date', { ascending: false }),
+      ]);
 
-  if (habitsRes.error) throw habitsRes.error;
-  if (logsRes.error) throw logsRes.error;
+      if (habitsRes.error) throw habitsRes.error;
+      if (logsRes.error) throw logsRes.error;
 
-  const habits = (habitsRes.data ?? []) as Habit[];
-  const logs = (logsRes.data ?? []) as HabitLog[];
+      const habits = (habitsRes.data ?? []) as Habit[];
+      const logs = (logsRes.data ?? []) as HabitLog[];
 
-  const logsByHabit = new Map<string, HabitLog[]>();
-  for (const log of logs) {
-    const existing = logsByHabit.get(log.habit_id);
-    if (existing) {
-      existing.push(log);
-    } else {
-      logsByHabit.set(log.habit_id, [log]);
-    }
-  }
+      const logsByHabit = new Map<string, HabitLog[]>();
+      for (const log of logs) {
+        const existing = logsByHabit.get(log.habit_id);
+        if (existing) {
+          existing.push(log);
+        } else {
+          logsByHabit.set(log.habit_id, [log]);
+        }
+      }
 
-  const now = new Date();
-  return habits.map((habit) =>
-    computeHabitStats(habit, logsByHabit.get(habit.id) ?? [], now)
+      const now = new Date();
+      return habits.map((habit) =>
+        computeHabitStats(habit, logsByHabit.get(habit.id) ?? [], now)
+      );
+    },
+    []
   );
 }
 
@@ -311,25 +326,66 @@ export async function upsertHabitLog(
     habit.tracking_type === 'boolean'
       ? clamped >= 1
       : clamped >= Number(habit.current_target);
+  const nowIso = new Date().toISOString();
 
-  const { data, error } = await supabase
-    .from('habit_logs')
-    .upsert(
-      {
-        habit_id: habit.id,
-        user_id: userId,
-        log_date: logDate,
-        value_completed: clamped,
-        completed,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'habit_id,log_date' }
-    )
-    .select('*')
-    .single();
+  const payload = {
+    habit_id: habit.id,
+    user_id: userId,
+    log_date: logDate,
+    value_completed: clamped,
+    completed,
+    updated_at: nowIso,
+  };
 
-  if (error) throw error;
-  return data as HabitLog;
+  try {
+    const { data, error } = await supabase
+      .from('habit_logs')
+      .upsert(payload, { onConflict: 'habit_id,log_date' })
+      .select('*')
+      .single();
+
+    if (error) throw error;
+    markOnline();
+    return data as HabitLog;
+  } catch (err) {
+    if (!isNetworkError(err)) throw err;
+    markOffline();
+    await enqueueOfflineOperation({
+      userId,
+      type: 'habit_log_upsert',
+      payload,
+    });
+
+    const localLog: HabitLog = {
+      id: `offline-log-${habit.id}-${logDate}`,
+      habit_id: habit.id,
+      user_id: userId,
+      log_date: logDate,
+      value_completed: clamped,
+      completed,
+      notes: null,
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+
+    const cached = await loadOfflineCache<HabitWithStats[]>(`habits_${userId}`);
+    if (cached) {
+      const updated = cached.map((item) =>
+        item.habit.id === habit.id
+          ? {
+              ...item,
+              todayLog: localLog,
+              currentStreak: completed
+                ? Math.max(1, item.currentStreak + (item.todayLog?.completed ? 0 : 1))
+                : Math.max(0, item.currentStreak - (item.todayLog?.completed ? 1 : 0)),
+            }
+          : item
+      );
+      await saveOfflineCache(`habits_${userId}`, updated);
+    }
+
+    return localLog;
+  }
 }
 
 export async function acceptHabitProgression(

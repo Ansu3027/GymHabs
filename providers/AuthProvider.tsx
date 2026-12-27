@@ -2,12 +2,21 @@ import type { Session, User } from '@supabase/supabase-js';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import {
   getGoogleProviderToken,
   saveGoogleProviderToken,
 } from '@/lib/googleDriveBackup';
+import {
+  isNetworkError,
+  loadOfflineCache,
+  markOffline,
+  markOnline,
+  refreshPendingCount,
+  saveOfflineCache,
+  syncPendingOperations,
+} from '@/lib/offlineSync';
 import { supabase } from '@/lib/supabase';
 import type { Profile } from '@/types/database';
 
@@ -77,14 +86,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   const loadProfile = useCallback(async (userId: string) => {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', userId)
-      .maybeSingle();
+    const cacheKey = `profile_${userId}`;
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .maybeSingle();
 
-    if (!error && data) {
-      setProfile(data as Profile);
+      if (!error && data) {
+        markOnline();
+        setProfile(data as Profile);
+        await saveOfflineCache(cacheKey, data);
+        return;
+      }
+      if (error && isNetworkError(error)) {
+        markOffline();
+      }
+    } catch (err) {
+      if (isNetworkError(err)) markOffline();
+    }
+
+    const cached = await loadOfflineCache<Profile>(cacheKey);
+    if (cached) {
+      setProfile(cached);
     }
   }, []);
 
@@ -98,6 +123,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const token = initialSession?.provider_token ?? storedGoogleToken ?? null;
         if (token) setGoogleToken(token);
         if (initialSession?.user) {
+          refreshPendingCount().then(() => {
+            syncPendingOperations(initialSession.user.id).catch(() => {});
+          });
           loadProfile(initialSession.user.id).finally(() => {
             if (mounted) setLoading(false);
           });
@@ -122,9 +150,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     });
 
+    const appStateSub =
+      Platform.OS !== 'web'
+        ? AppState.addEventListener('change', (state) => {
+            if (state === 'active') {
+              syncPendingOperations().catch(() => {});
+            }
+          })
+        : null;
+
     return () => {
       mounted = false;
       subscription.unsubscribe();
+      appStateSub?.remove();
     };
   }, [loadProfile]);
 

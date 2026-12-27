@@ -1,4 +1,5 @@
 import { computeHabitStats, getLocalDateKey, isHabitDueOnDate } from '@/lib/habits';
+import { withOfflineReadCache } from '@/lib/offlineSync';
 import { supabase } from '@/lib/supabase';
 import type {
   Exercise,
@@ -113,8 +114,11 @@ export function estimateOneRepMax(weight: number, reps: number): number {
 }
 
 export async function fetchHabitAnalytics(userId: string): Promise<HabitAnalytics> {
-  const today = new Date();
-  const since90 = getLocalDateKey(addDays(today, -90));
+  return withOfflineReadCache(
+    `stats_habits_${userId}`,
+    async () => {
+      const today = new Date();
+      const since90 = getLocalDateKey(addDays(today, -90));
 
   const [habitsRes, logsRes] = await Promise.all([
     supabase
@@ -217,10 +221,23 @@ export async function fetchHabitAnalytics(userId: string): Promise<HabitAnalytic
     heatmap,
     ranking,
   };
+    },
+    {
+      consistency7d: 0,
+      consistency28d: 0,
+      bestEverStreak: 0,
+      totalCompleted28d: 0,
+      heatmap: [],
+      ranking: [],
+    }
+  );
 }
 
 export async function fetchGymAnalytics(userId: string): Promise<GymAnalytics> {
-  const since30Iso = addDays(new Date(), -30).toISOString();
+  return withOfflineReadCache(
+    `stats_gym_${userId}`,
+    async () => {
+      const since30Iso = addDays(new Date(), -30).toISOString();
 
   const [sessionsRes, setsRes, exRes] = await Promise.all([
     supabase
@@ -483,5 +500,14 @@ export async function fetchGymAnalytics(userId: string): Promise<GymAnalytics> {
     recentSessions,
     exerciseSeries,
   };
+    },
+    {
+      sessions30d: 0,
+      totalSets30d: 0,
+      totalVolume30d: 0,
+      recentSessions: [],
+      exerciseSeries: [],
+    }
+  );
 }
 

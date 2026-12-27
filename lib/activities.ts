@@ -2,6 +2,15 @@ import {
   cancelActivityReminder,
   scheduleActivityReminder,
 } from '@/lib/notifications';
+import {
+  enqueueOfflineOperation,
+  isNetworkError,
+  loadOfflineCache,
+  markOffline,
+  markOnline,
+  saveOfflineCache,
+  withOfflineReadCache,
+} from '@/lib/offlineSync';
 import { supabase } from '@/lib/supabase';
 import type {
   Activity,
@@ -20,16 +29,22 @@ export interface ActivityInput {
 }
 
 export async function fetchActivities(userId: string): Promise<Activity[]> {
-  const { data, error } = await supabase
-    .from('activities')
-    .select('*')
-    .eq('user_id', userId)
-    .order('is_completed', { ascending: true })
-    .order('due_date', { ascending: true })
-    .order('reminder_time', { ascending: true, nullsFirst: false });
+  return withOfflineReadCache(
+    `activities_${userId}`,
+    async () => {
+      const { data, error } = await supabase
+        .from('activities')
+        .select('*')
+        .eq('user_id', userId)
+        .order('is_completed', { ascending: true })
+        .order('due_date', { ascending: true })
+        .order('reminder_time', { ascending: true, nullsFirst: false });
 
-  if (error) throw error;
-  return (data ?? []) as Activity[];
+      if (error) throw error;
+      return (data ?? []) as Activity[];
+    },
+    []
+  );
 }
 
 export async function createActivity(
@@ -125,20 +140,57 @@ export async function toggleActivityComplete(activity: Activity): Promise<Activi
     });
   }
 
-  const { data, error } = await supabase
-    .from('activities')
-    .update({
-      is_completed: nextCompleted,
-      completed_at: nextCompleted ? new Date().toISOString() : null,
-      notification_id: nextNotificationId,
-      updated_at: new Date().toISOString(),
-    })
-    .eq('id', activity.id)
-    .select('*')
-    .single();
+  const nowIso = new Date().toISOString();
+  const completedAt = nextCompleted ? nowIso : null;
 
-  if (error) throw error;
-  return data as Activity;
+  try {
+    const { data, error } = await supabase
+      .from('activities')
+      .update({
+        is_completed: nextCompleted,
+        completed_at: completedAt,
+        notification_id: nextNotificationId,
+        updated_at: nowIso,
+      })
+      .eq('id', activity.id)
+      .select('*')
+      .single();
+
+    if (error) throw error;
+    markOnline();
+    return data as Activity;
+  } catch (err) {
+    if (!isNetworkError(err)) throw err;
+    markOffline();
+    await enqueueOfflineOperation({
+      userId: activity.user_id,
+      type: 'activity_toggle',
+      payload: {
+        activityId: activity.id,
+        is_completed: nextCompleted,
+        completed_at: completedAt,
+        updated_at: nowIso,
+      },
+    });
+
+    const updatedActivity: Activity = {
+      ...activity,
+      is_completed: nextCompleted,
+      completed_at: completedAt,
+      notification_id: nextNotificationId,
+      updated_at: nowIso,
+    };
+
+    const cached = await loadOfflineCache<Activity[]>(`activities_${activity.user_id}`);
+    if (cached) {
+      await saveOfflineCache(
+        `activities_${activity.user_id}`,
+        cached.map((a) => (a.id === activity.id ? updatedActivity : a))
+      );
+    }
+
+    return updatedActivity;
+  }
 }
 
 export async function deleteActivity(activity: Activity): Promise<void> {

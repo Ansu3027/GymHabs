@@ -1,4 +1,5 @@
 import rawCatalog from '@/assets/data/recipes_catalog.json';
+import { withOfflineReadCache } from '@/lib/offlineSync';
 import { supabase } from '@/lib/supabase';
 import type { Recipe, RecipeGoal, RecipeMealType } from '@/types/database';
 
@@ -40,49 +41,58 @@ function buildRatingStatsMap(
 }
 
 export async function fetchRecipes(): Promise<Recipe[]> {
-  const [communityRes, ratingsRes] = await Promise.all([
-    supabase
-      .from('recipes')
-      .select('*')
-      .eq('is_community', true)
-      .order('created_at', { ascending: false })
-      .limit(200),
-    supabase.from('recipe_ratings').select('recipe_id, rating').limit(5000),
-  ]);
+  return withOfflineReadCache(
+    'recipes_all',
+    async () => {
+      const [communityRes, ratingsRes] = await Promise.all([
+        supabase
+          .from('recipes')
+          .select('*')
+          .eq('is_community', true)
+          .order('created_at', { ascending: false })
+          .limit(200),
+        supabase.from('recipe_ratings').select('recipe_id, rating').limit(5000),
+      ]);
 
-  if (communityRes.error) throw communityRes.error;
-  const ratingMap = buildRatingStatsMap(
-    ((ratingsRes.data ?? []) as { recipe_id: string; rating: number }[])
+      if (communityRes.error) throw communityRes.error;
+      const ratingMap = buildRatingStatsMap(
+        ((ratingsRes.data ?? []) as { recipe_id: string; rating: number }[])
+      );
+
+      const attachRatings = (list: Recipe[]) =>
+        list.map((r) => {
+          const st = ratingMap.get(r.id);
+          if (!st) return { ...r, avg_rating: 0, rating_count: 0 };
+          return { ...r, avg_rating: st.avg, rating_count: st.count };
+        });
+
+      const community = attachRatings((communityRes.data ?? []) as Recipe[]);
+      const catalog = attachRatings(BASE_RECIPES);
+
+      catalog.sort((a, b) => b.avg_rating - a.avg_rating || b.rating_count - a.rating_count);
+      return [...community, ...catalog];
+    },
+    BASE_RECIPES
   );
-
-  const attachRatings = (list: Recipe[]) =>
-    list.map((r) => {
-      const st = ratingMap.get(r.id);
-      if (!st) return { ...r, avg_rating: 0, rating_count: 0 };
-      return { ...r, avg_rating: st.avg, rating_count: st.count };
-    });
-
-  const community = attachRatings((communityRes.data ?? []) as Recipe[]);
-  const catalog = attachRatings(BASE_RECIPES);
-
-  catalog.sort((a, b) => b.avg_rating - a.avg_rating || b.rating_count - a.rating_count);
-  return [...community, ...catalog];
 }
 
 export async function fetchUserRecipeRatings(
   userId: string
 ): Promise<Map<string, number>> {
-  const { data, error } = await supabase
-    .from('recipe_ratings')
-    .select('recipe_id, rating')
-    .eq('user_id', userId);
+  const entries = await withOfflineReadCache<[string, number][]>(
+    `recipe_ratings_${userId}`,
+    async () => {
+      const { data, error } = await supabase
+        .from('recipe_ratings')
+        .select('recipe_id, rating')
+        .eq('user_id', userId);
 
-  if (error) throw error;
-  const map = new Map<string, number>();
-  for (const row of data ?? []) {
-    map.set(row.recipe_id as string, Number(row.rating));
-  }
-  return map;
+      if (error) throw error;
+      return (data ?? []).map((row) => [row.recipe_id as string, Number(row.rating)]);
+    },
+    []
+  );
+  return new Map(entries);
 }
 
 export async function rateRecipe(

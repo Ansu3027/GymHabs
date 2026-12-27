@@ -1,3 +1,12 @@
+import {
+  enqueueOfflineOperation,
+  isNetworkError,
+  loadOfflineCache,
+  markOffline,
+  markOnline,
+  saveOfflineCache,
+  withOfflineReadCache,
+} from '@/lib/offlineSync';
 import { supabase } from '@/lib/supabase';
 import type {
   EquipmentType,
@@ -62,15 +71,21 @@ export interface ProgressiveSuggestion {
 // EXERCISES & MEDIA STORAGE
 // ============================================================================
 export async function fetchExercises(): Promise<Exercise[]> {
-  const { data, error } = await supabase
-    .from('exercises')
-    .select('*')
-    .order('muscle_group', { ascending: true })
-    .order('name_es', { ascending: true })
-    .range(0, 999);
+  return withOfflineReadCache(
+    'exercises_catalog',
+    async () => {
+      const { data, error } = await supabase
+        .from('exercises')
+        .select('*')
+        .order('muscle_group', { ascending: true })
+        .order('name_es', { ascending: true })
+        .range(0, 999);
 
-  if (error) throw error;
-  return (data ?? []) as Exercise[];
+      if (error) throw error;
+      return (data ?? []) as Exercise[];
+    },
+    []
+  );
 }
 
 export async function createCustomExercise(
@@ -117,38 +132,46 @@ export async function updateBodyMetrics(
 export async function fetchExercisePRs(
   userId: string
 ): Promise<Map<string, ExercisePR>> {
-  const map = new Map<string, ExercisePR>();
-  const { data, error } = await supabase
-    .from('workout_sets')
-    .select('exercise_id, weight, reps')
-    .eq('user_id', userId)
-    .eq('completed', true)
-    .limit(2000);
+  const entries = await withOfflineReadCache<[string, ExercisePR][]>(
+    `exercise_prs_${userId}`,
+    async () => {
+      const map = new Map<string, ExercisePR>();
+      const { data, error } = await supabase
+        .from('workout_sets')
+        .select('exercise_id, weight, reps')
+        .eq('user_id', userId)
+        .eq('completed', true)
+        .limit(2000);
 
-  if (error) throw error;
+      if (error) throw error;
 
-  for (const row of data ?? []) {
-    const exId = row.exercise_id as string;
-    const w = Number(row.weight) || 0;
-    const r = Number(row.reps) || 0;
-    const est1RM =
-      w > 0 && r > 0 ? Math.round(w * (r === 1 ? 1 : 1 + r / 30) * 10) / 10 : 0;
+      for (const row of data ?? []) {
+        const exId = row.exercise_id as string;
+        const w = Number(row.weight) || 0;
+        const r = Number(row.reps) || 0;
+        const est1RM =
+          w > 0 && r > 0 ? Math.round(w * (r === 1 ? 1 : 1 + r / 30) * 10) / 10 : 0;
 
-    const current = map.get(exId);
-    if (!current) {
-      map.set(exId, { maxWeight: w, bestRepsAtMax: r, best1RM: est1RM });
-    } else {
-      if (w > current.maxWeight || (w === current.maxWeight && r > current.bestRepsAtMax)) {
-        current.maxWeight = w;
-        current.bestRepsAtMax = r;
+        const current = map.get(exId);
+        if (!current) {
+          map.set(exId, { maxWeight: w, bestRepsAtMax: r, best1RM: est1RM });
+        } else {
+          if (w > current.maxWeight || (w === current.maxWeight && r > current.bestRepsAtMax)) {
+            current.maxWeight = w;
+            current.bestRepsAtMax = r;
+          }
+          if (est1RM > current.best1RM) {
+            current.best1RM = est1RM;
+          }
+        }
       }
-      if (est1RM > current.best1RM) {
-        current.best1RM = est1RM;
-      }
-    }
-  }
 
-  return map;
+      return Array.from(map.entries());
+    },
+    []
+  );
+
+  return new Map(entries);
 }
 
 export async function updateCustomExercise(
@@ -245,45 +268,51 @@ export async function resolveExerciseMediaUrl(
 export async function fetchRoutinesWithExercises(
   userId: string
 ): Promise<RoutineWithExercises[]> {
-  const [routinesRes, rxRes, exRes] = await Promise.all([
-    supabase
-      .from('routines')
-      .select('*')
-      .eq('user_id', userId)
-      .eq('is_archived', false)
-      .order('created_at', { ascending: true }),
-    supabase
-      .from('routine_exercises')
-      .select('*')
-      .eq('user_id', userId)
-      .order('sort_order', { ascending: true }),
-    supabase.from('exercises').select('*'),
-  ]);
+  return withOfflineReadCache(
+    `routines_${userId}`,
+    async () => {
+      const [routinesRes, rxRes, exRes] = await Promise.all([
+        supabase
+          .from('routines')
+          .select('*')
+          .eq('user_id', userId)
+          .eq('is_archived', false)
+          .order('created_at', { ascending: true }),
+        supabase
+          .from('routine_exercises')
+          .select('*')
+          .eq('user_id', userId)
+          .order('sort_order', { ascending: true }),
+        supabase.from('exercises').select('*'),
+      ]);
 
-  if (routinesRes.error) throw routinesRes.error;
-  if (rxRes.error) throw rxRes.error;
-  if (exRes.error) throw exRes.error;
+      if (routinesRes.error) throw routinesRes.error;
+      if (rxRes.error) throw rxRes.error;
+      if (exRes.error) throw exRes.error;
 
-  const exerciseMap = new Map<string, Exercise>();
-  for (const ex of (exRes.data ?? []) as Exercise[]) {
-    exerciseMap.set(ex.id, ex);
-  }
+      const exerciseMap = new Map<string, Exercise>();
+      for (const ex of (exRes.data ?? []) as Exercise[]) {
+        exerciseMap.set(ex.id, ex);
+      }
 
-  const rxByRoutine = new Map<string, RoutineExercise[]>();
-  for (const rx of (rxRes.data ?? []) as RoutineExercise[]) {
-    const enriched: RoutineExercise = {
-      ...rx,
-      exercise: exerciseMap.get(rx.exercise_id),
-    };
-    const list = rxByRoutine.get(rx.routine_id);
-    if (list) list.push(enriched);
-    else rxByRoutine.set(rx.routine_id, [enriched]);
-  }
+      const rxByRoutine = new Map<string, RoutineExercise[]>();
+      for (const rx of (rxRes.data ?? []) as RoutineExercise[]) {
+        const enriched: RoutineExercise = {
+          ...rx,
+          exercise: exerciseMap.get(rx.exercise_id),
+        };
+        const list = rxByRoutine.get(rx.routine_id);
+        if (list) list.push(enriched);
+        else rxByRoutine.set(rx.routine_id, [enriched]);
+      }
 
-  return ((routinesRes.data ?? []) as Routine[]).map((r) => ({
-    ...r,
-    exercises: rxByRoutine.get(r.id) ?? [],
-  }));
+      return ((routinesRes.data ?? []) as Routine[]).map((r) => ({
+        ...r,
+        exercises: rxByRoutine.get(r.id) ?? [],
+      }));
+    },
+    []
+  );
 }
 
 export async function saveRoutineTemplate(
@@ -364,34 +393,53 @@ export async function fetchLastExerciseSets(
   const map = new Map<string, WorkoutSet[]>();
   if (exerciseIds.length === 0) return map;
 
-  const { data, error } = await supabase
-    .from('workout_sets')
-    .select('*')
-    .eq('user_id', userId)
-    .in('exercise_id', exerciseIds)
-    .eq('completed', true)
-    .order('created_at', { ascending: false })
-    .limit(200);
+  const cacheKey = `last_sets_${userId}`;
+  try {
+    const { data, error } = await supabase
+      .from('workout_sets')
+      .select('*')
+      .eq('user_id', userId)
+      .in('exercise_id', exerciseIds)
+      .eq('completed', true)
+      .order('created_at', { ascending: false })
+      .limit(200);
 
-  if (error) throw error;
+    if (error) throw error;
+    markOnline();
 
-  const latestSessionPerExercise = new Map<string, string>();
-  for (const row of (data ?? []) as WorkoutSet[]) {
-    const knownSession = latestSessionPerExercise.get(row.exercise_id);
-    if (!knownSession) {
-      latestSessionPerExercise.set(row.exercise_id, row.session_id);
-      map.set(row.exercise_id, [row]);
-    } else if (knownSession === row.session_id) {
-      map.get(row.exercise_id)!.push(row);
+    const latestSessionPerExercise = new Map<string, string>();
+    for (const row of (data ?? []) as WorkoutSet[]) {
+      const knownSession = latestSessionPerExercise.get(row.exercise_id);
+      if (!knownSession) {
+        latestSessionPerExercise.set(row.exercise_id, row.session_id);
+        map.set(row.exercise_id, [row]);
+      } else if (knownSession === row.session_id) {
+        map.get(row.exercise_id)!.push(row);
+      }
     }
-  }
 
-  for (const [exId, sets] of map.entries()) {
-    sets.sort((a, b) => a.set_number - b.set_number);
-    map.set(exId, sets);
-  }
+    for (const [exId, sets] of map.entries()) {
+      sets.sort((a, b) => a.set_number - b.set_number);
+      map.set(exId, sets);
+    }
 
-  return map;
+    const prevCached = (await loadOfflineCache<Record<string, WorkoutSet[]>>(cacheKey)) ?? {};
+    for (const [exId, sets] of map.entries()) {
+      prevCached[exId] = sets;
+    }
+    await saveOfflineCache(cacheKey, prevCached);
+    return map;
+  } catch (err) {
+    if (!isNetworkError(err)) throw err;
+    markOffline();
+    const cached = await loadOfflineCache<Record<string, WorkoutSet[]>>(cacheKey);
+    if (cached) {
+      for (const exId of exerciseIds) {
+        if (cached[exId]) map.set(exId, cached[exId]);
+      }
+    }
+    return map;
+  }
 }
 
 export function computeProgressiveOverload(
@@ -450,41 +498,62 @@ export async function saveCompletedWorkout(params: {
   notes?: string;
   sets: CompletedWorkoutSetInput[];
 }): Promise<string> {
-  const { data: session, error: sessionErr } = await supabase
-    .from('workout_sessions')
-    .insert({
-      user_id: params.userId,
-      routine_id: params.routineId,
-      title: params.title,
-      started_at: params.startedAt,
-      finished_at: new Date().toISOString(),
-      notes: params.notes?.trim() || null,
-    })
-    .select('id')
-    .single();
-
-  if (sessionErr) throw sessionErr;
-
-  const sessionId = session.id as string;
+  const finishedAt = new Date().toISOString();
+  const sessionRow = {
+    user_id: params.userId,
+    routine_id: params.routineId,
+    title: params.title,
+    started_at: params.startedAt,
+    finished_at: finishedAt,
+    notes: params.notes?.trim() || null,
+  };
   const completedSets = params.sets.filter((s) => s.completed);
+  const setRowsWithoutSession = completedSets.map((s) => ({
+    user_id: params.userId,
+    exercise_id: s.exercise_id,
+    exercise_order: s.exercise_order,
+    set_number: s.set_number,
+    weight: s.weight,
+    reps: s.reps,
+    duration_seconds:
+      s.duration_seconds && s.duration_seconds > 0 ? s.duration_seconds : null,
+    completed: true,
+  }));
 
-  if (completedSets.length > 0) {
-    const rows = completedSets.map((s) => ({
-      session_id: sessionId,
-      user_id: params.userId,
-      exercise_id: s.exercise_id,
-      exercise_order: s.exercise_order,
-      set_number: s.set_number,
-      weight: s.weight,
-      reps: s.reps,
-      duration_seconds:
-        s.duration_seconds && s.duration_seconds > 0 ? s.duration_seconds : null,
-      completed: true,
-    }));
-    const { error: setsErr } = await supabase.from('workout_sets').insert(rows);
-    if (setsErr) throw setsErr;
+  try {
+    const { data: session, error: sessionErr } = await supabase
+      .from('workout_sessions')
+      .insert(sessionRow)
+      .select('id')
+      .single();
+
+    if (sessionErr) throw sessionErr;
+
+    const sessionId = session.id as string;
+
+    if (setRowsWithoutSession.length > 0) {
+      const rows = setRowsWithoutSession.map((s) => ({
+        ...s,
+        session_id: sessionId,
+      }));
+      const { error: setsErr } = await supabase.from('workout_sets').insert(rows);
+      if (setsErr) throw setsErr;
+    }
+
+    markOnline();
+    return sessionId;
+  } catch (err) {
+    if (!isNetworkError(err)) throw err;
+    markOffline();
+    await enqueueOfflineOperation({
+      userId: params.userId,
+      type: 'workout_complete',
+      payload: {
+        session: sessionRow,
+        sets: setRowsWithoutSession,
+      },
+    });
+    return `offline-session-${Date.now()}`;
   }
-
-  return sessionId;
 }
 

@@ -13,6 +13,7 @@ import { ActivityIndicator, View } from 'react-native';
 import 'react-native-reanimated';
 
 import '@/lib/notifications';
+import { OfflineBanner } from '@/components/OfflineBanner';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { AppThemeProvider, useAppTheme } from '@/providers/ThemeProvider';
 
@@ -86,13 +87,16 @@ function RootLayoutNav() {
 
   return (
     <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(auth)" />
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="workout" options={{ presentation: 'fullScreenModal' }} />
-        <Stack.Screen name="recipes" />
-        <Stack.Screen name="legal" />
-      </Stack>
+      <View style={{ flex: 1 }}>
+        <OfflineBanner />
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="(auth)" />
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="workout" options={{ presentation: 'fullScreenModal' }} />
+          <Stack.Screen name="recipes" />
+          <Stack.Screen name="legal" />
+        </Stack>
+      </View>
     </ThemeProvider>
   );
 }
