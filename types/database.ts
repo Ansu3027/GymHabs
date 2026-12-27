@@ -1,4 +1,5 @@
 export type WeightUnit = 'kg' | 'lb';
+export type UserGender = 'male' | 'female';
 export type FrequencyType = 'daily' | 'weekly';
 export type TrackingType = 'boolean' | 'numeric';
 export type MediaType = 'image' | 'gif' | 'video';
@@ -35,6 +36,7 @@ export interface Profile {
   default_rest_sec: number;
   height_cm: number | null;
   body_weight_kg: number | null;
+  gender?: UserGender;
   created_at: string;
   updated_at: string;
 }

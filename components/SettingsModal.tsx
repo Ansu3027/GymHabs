@@ -61,7 +61,7 @@ import {
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/providers/AuthProvider';
 import { ACCENT_PRESETS, type ThemeMode, useAppTheme } from '@/providers/ThemeProvider';
-import type { WeightUnit } from '@/types/database';
+import type { UserGender, WeightUnit } from '@/types/database';
 
 interface SettingsModalProps {
   visible: boolean;
@@ -74,6 +74,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
   const { user, profile, googleToken, signInWithGoogle, refreshProfile } = useAuth();
 
   const [weightUnit, setWeightUnit] = useState<WeightUnit>('kg');
+  const [gender, setGender] = useState<UserGender>('male');
   const [defaultRest, setDefaultRest] = useState('90');
   const [notifSound, setNotifSound] = useState<NotificationSoundId>('default');
   const [scheduledCount, setScheduledCount] = useState<number>(0);
@@ -89,6 +90,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
   useEffect(() => {
     if (!visible) return;
     setWeightUnit(profile?.weight_unit ?? 'kg');
+    setGender(profile?.gender ?? 'male');
     setDefaultRest(String(profile?.default_rest_sec ?? 90));
     getNotificationSoundPreference().then(setNotifSound);
     getScheduledReminderCount().then(setScheduledCount);
@@ -340,6 +342,7 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
         .from('profiles')
         .update({
           weight_unit: weightUnit,
+          gender,
           default_rest_sec: parsedRest,
           updated_at: new Date().toISOString(),
         })
@@ -563,6 +566,42 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                         { color: active ? '#FFFFFF' : theme.text },
                       ]}>
                       {u === 'kg' ? 'Kilogramos (kg)' : 'Libras (lb)'}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          <View style={styles.section}>
+            <Text style={[styles.label, { color: theme.textMuted }]}>
+              Perfil anatómico (mapa muscular)
+            </Text>
+            <View style={styles.row}>
+              {(
+                [
+                  { id: 'male', label: 'Hombre' },
+                  { id: 'female', label: 'Mujer' },
+                ] as { id: UserGender; label: string }[]
+              ).map((opt) => {
+                const active = gender === opt.id;
+                return (
+                  <Pressable
+                    key={opt.id}
+                    onPress={() => setGender(opt.id)}
+                    style={[
+                      styles.modeBtn,
+                      {
+                        backgroundColor: active ? accent : theme.card,
+                        borderColor: active ? accent : theme.cardBorder,
+                      },
+                    ]}>
+                    <Text
+                      style={[
+                        styles.modeText,
+                        { color: active ? '#FFFFFF' : theme.text },
+                      ]}>
+                      {opt.label}
                     </Text>
                   </Pressable>
                 );

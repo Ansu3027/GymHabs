@@ -11,6 +11,7 @@ create table public.profiles (
   display_name text,
   weight_unit text not null default 'kg' check (weight_unit in ('kg', 'lb')),
   default_rest_sec integer not null default 90 check (default_rest_sec between 10 and 600),
+  gender text not null default 'male' check (gender in ('male', 'female')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
