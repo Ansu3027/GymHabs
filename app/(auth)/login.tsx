@@ -53,7 +53,7 @@ export default function LoginScreen() {
       return 'Correo o contraseña incorrectos.';
     }
     if (lower.includes('email not confirmed')) {
-      return 'Tu correo aún no está confirmado. Ingresa el código de verificación que enviamos a tu correo.';
+      return 'Tu correo aún no está confirmado. Ingresa el código de 8 dígitos que enviamos a tu correo.';
     }
     if (lower.includes('user already registered')) {
       return 'Ya existe una cuenta registrada con este correo.';
@@ -71,8 +71,8 @@ export default function LoginScreen() {
     setErrorMsg(null);
     setInfoMsg(null);
     const cleaned = otpCode.replace(/\D/g, '');
-    if (cleaned.length < 6 || cleaned.length > 8) {
-      setErrorMsg('Ingresa el código de verificación enviado a tu correo (6 a 8 dígitos).');
+    if (cleaned.length !== 8) {
+      setErrorMsg('Ingresa el código de 8 dígitos enviado a tu correo.');
       return;
     }
 
@@ -97,7 +97,7 @@ export default function LoginScreen() {
       if (error) {
         setErrorMsg(formatAuthError(error));
       } else {
-        setInfoMsg('Enviamos un nuevo código de verificación a tu correo.');
+        setInfoMsg('Enviamos un nuevo código de 8 dígitos a tu correo.');
         setResendCooldown(60);
       }
     } finally {
@@ -160,7 +160,7 @@ export default function LoginScreen() {
           setOtpCode('');
           setResendCooldown(60);
           setInfoMsg(
-            'Te enviamos un código de verificación a tu correo. Ingrésalo aquí para activar tu cuenta.'
+            'Te enviamos un código de 8 dígitos a tu correo. Ingrésalo aquí para activar tu cuenta.'
           );
           setMode('verify');
         }
@@ -213,7 +213,7 @@ export default function LoginScreen() {
                 Verifica tu correo
               </Text>
               <Text style={[styles.verifySubtitle, { color: theme.textMuted }]}>
-                Ingresa el código de verificación que enviamos a{' '}
+                Ingresa el código de 8 dígitos que enviamos a{' '}
                 <Text style={{ color: theme.text, fontWeight: '700' }}>
                   {email.trim()}
                 </Text>
