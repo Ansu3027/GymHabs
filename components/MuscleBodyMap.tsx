@@ -23,12 +23,24 @@ export function MuscleBodyMap({
   const isFemale = gender === 'female';
 
   const isDark = scheme === 'dark';
-  const silhouetteFill = isDark ? '#0F172A' : '#E2E8F0';
-  const silhouetteStroke = isDark ? '#334155' : '#94A3B8';
-  const muscleBase = isDark ? '#243247' : '#CBD5E1';
+  const skinBase = isDark ? '#1E293B' : '#E2E8F0';
+  const skinStroke = isDark ? '#475569' : '#94A3B8';
+  const hairFill = isDark ? '#090E1A' : '#334155';
+  const muscleBase = isDark ? '#2B3B55' : '#CBD5E1';
   const muscleStroke = isDark ? '#0B1120' : '#F8FAFC';
-  const fiberLine = isDark ? 'rgba(255,255,255,0.16)' : 'rgba(15,23,42,0.18)';
+  const fiberLine = isDark ? 'rgba(255,255,255,0.18)' : 'rgba(15,23,42,0.18)';
   const activeStroke = isDark ? '#FFFFFF' : '#0F172A';
+
+  // Sportswear fills — become semi-transparent (X-ray reveal) when an underlying muscle is selected
+  const topCovered =
+    selectedMuscle === 'chest' || selectedMuscle === 'back' || selectedMuscle === 'core';
+  const bottomCovered =
+    selectedMuscle === 'glutes' || selectedMuscle === 'legs';
+
+  const clothesFill = isDark ? '#111827' : '#475569';
+  const clothesStroke = isDark ? '#64748B' : '#334155';
+  const topOpacity = topCovered ? 0.24 : 0.86;
+  const bottomOpacity = bottomCovered ? 0.24 : 0.88;
 
   const fillFor = (mg: MuscleGroup) =>
     selectedMuscle === mg ? 'url(#activeMuscleGrad)' : muscleBase;
@@ -37,16 +49,18 @@ export function MuscleBodyMap({
     selectedMuscle === mg ? activeStroke : muscleStroke;
 
   const strokeWidthFor = (mg: MuscleGroup) =>
-    selectedMuscle === mg ? 1.3 : 1.0;
+    selectedMuscle === mg ? 1.4 : 0.95;
 
   const toggle = (mg: MuscleGroup) => {
     onSelectMuscle(selectedMuscle === mg ? 'all' : mg);
   };
 
-  // Silhouette differs smoothly between Male (broader V-taper) and Female (curved waist & hips)
-  const bodySilhouettePath = isFemale
-    ? 'M 89 72 C 74 75 63 82 58 96 L 48 139 L 37 184 L 31 202 C 29 208 33 212 37 210 L 42 201 L 48 186 L 60 144 L 68 126 C 72 146 77 162 76 176 C 73 190 62 204 62 222 L 66 294 L 74 366 L 71 388 C 69 395 79 398 86 394 L 90 372 L 95 300 L 106 236 L 110 229 L 114 236 L 125 300 L 130 372 L 134 394 C 141 398 151 395 149 388 L 146 366 L 154 294 L 158 222 C 158 204 147 190 144 176 C 143 162 148 146 152 126 L 160 144 L 172 186 L 178 201 L 183 210 C 187 212 191 208 189 202 L 183 184 L 172 139 L 162 96 C 157 82 146 75 131 72 Z'
-    : 'M 84 72 C 68 74 56 80 51 94 L 41 138 L 30 184 L 24 202 C 22 208 26 213 30 211 L 36 202 L 42 187 L 54 144 L 64 126 L 68 158 L 72 192 L 66 218 L 68 294 L 74 366 L 70 388 C 68 395 79 398 86 394 L 91 372 L 96 300 L 106 234 L 110 226 L 114 234 L 124 300 L 129 372 L 134 394 C 141 398 152 395 150 388 L 146 366 L 152 294 L 154 218 L 148 192 L 152 158 L 156 126 L 166 144 L 178 187 L 184 202 L 190 211 C 194 213 198 208 196 202 L 190 184 L 179 138 L 169 94 C 164 80 152 74 136 72 Z';
+  // Distinct anatomical silhouettes:
+  // Male: wide V-taper shoulders (x:42..178), strong square waist, straight hips
+  // Female: refined shoulders (x:62..158), pronounced narrow waist (x:82..138), curved athletic hips (x:58..162)
+  const bodyPath = isFemale
+    ? 'M 94 72 C 79 75 68 82 63 95 L 54 138 L 43 183 L 38 200 C 36 205 40 209 44 207 L 49 198 L 54 184 L 66 144 L 74 126 C 78 143 83 158 82 172 C 77 186 58 202 58 224 C 58 248 64 274 68 296 L 75 366 L 72 388 C 70 395 79 398 86 394 L 90 372 L 95 300 L 106 238 L 110 232 L 114 238 L 125 300 L 130 372 L 134 394 C 141 398 150 395 148 388 L 145 366 L 152 296 C 156 274 162 248 162 224 C 162 202 143 186 138 172 C 137 158 142 143 146 126 L 154 144 L 166 184 L 171 198 L 176 207 C 180 209 184 205 182 200 L 177 183 L 166 138 L 157 95 C 152 82 141 75 126 72 Z'
+    : 'M 80 71 C 62 73 48 80 43 96 L 34 140 L 24 185 L 18 203 C 16 209 20 214 25 212 L 31 203 L 37 188 L 49 146 L 61 128 L 66 160 L 70 192 L 66 220 L 68 294 L 74 366 L 69 388 C 67 395 79 398 86 394 L 91 372 L 96 300 L 106 234 L 110 226 L 114 234 L 124 300 L 129 372 L 134 394 C 141 398 153 395 151 388 L 146 366 L 152 294 L 154 220 L 150 192 L 154 160 L 159 128 L 171 146 L 183 188 L 189 203 L 195 212 C 200 214 204 209 202 203 L 196 185 L 186 140 L 177 96 C 172 80 158 73 140 71 Z';
 
   return (
     <View
@@ -57,12 +71,12 @@ export function MuscleBodyMap({
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={[styles.title, { color: theme.text }]}>
-            Mapa muscular interactivo ({isFemale ? 'Mujer' : 'Hombre'})
+            Mapa muscular
           </Text>
           <Text style={[styles.subtitle, { color: theme.textMuted }]}>
             {selectedMuscle === 'all'
               ? 'Toca un músculo para filtrar ejercicios'
-              : `Filtro activo: ${MUSCLE_GROUP_LABELS[selectedMuscle].es}`}
+              : MUSCLE_GROUP_LABELS[selectedMuscle].es}
           </Text>
         </View>
         <View style={[styles.sideToggle, { backgroundColor: theme.inputBg }]}>
@@ -107,63 +121,91 @@ export function MuscleBodyMap({
               </LinearGradient>
             </Defs>
 
+            {/* ================= BACK HAIR LAYER (FEMALE) ================= */}
+            {isFemale && side === 'front' && (
+              <Path
+                d="M 92 18 C 84 26 83 54 88 74 L 132 74 C 137 54 136 26 128 18 C 122 8 98 8 92 18 Z"
+                fill={hairFill}
+              />
+            )}
+
             {/* ================= BASE ANATOMICAL SILHOUETTE ================= */}
-            {/* Head + Jawline (slightly softer/slimmer for female) */}
+            {/* Head */}
             <Path
               d={
                 isFemale
-                  ? 'M 96 28 C 96 15 103 9 110 9 C 117 9 124 15 124 28 C 124 38 119 47 115 50 C 112 53 108 53 105 50 C 101 47 96 38 96 28 Z'
-                  : 'M 94 28 C 94 14 102 8 110 8 C 118 8 126 14 126 28 C 126 39 121 48 117 51 C 114 54 106 54 103 51 C 99 48 94 39 94 28 Z'
+                  ? 'M 97 29 C 97 16 103 10 110 10 C 117 10 123 16 123 29 C 123 39 118 47 114 50 C 112 52 108 52 106 50 C 102 47 97 39 97 29 Z'
+                  : 'M 93 28 C 93 13 101 7 110 7 C 119 7 127 13 127 28 C 127 40 122 49 117 52 C 114 55 106 55 103 52 C 98 49 93 40 93 28 Z'
               }
-              fill={silhouetteFill}
-              stroke={silhouetteStroke}
+              fill={skinBase}
+              stroke={skinStroke}
               strokeWidth={1.3}
             />
-            <Path
-              d={
-                isFemale
-                  ? 'M 94 27 C 92 28 92 34 95 35 M 126 27 C 128 28 128 34 125 35'
-                  : 'M 92 27 C 90 28 90 35 93 36 M 128 27 C 130 28 130 35 127 36'
-              }
-              fill="none"
-              stroke={silhouetteStroke}
-              strokeWidth={1.2}
-              strokeLinecap="round"
-            />
+
+            {/* Hair styling (Male short athletic cut vs Female ponytail & bangs) */}
+            {isFemale ? (
+              side === 'front' ? (
+                <>
+                  {/* Female front hair framing face */}
+                  <Path
+                    d="M 96 27 C 96 13 103 8 110 8 C 117 8 124 13 124 27 C 121 19 116 16 110 16 C 104 16 99 19 96 27 Z"
+                    fill={hairFill}
+                  />
+                  {/* High athletic ponytail visible behind crown */}
+                  <Path
+                    d="M 104 10 C 106 2 114 2 116 10 Z"
+                    fill={hairFill}
+                  />
+                </>
+              ) : (
+                <>
+                  {/* Female back hair + high flowing ponytail */}
+                  <Path
+                    d="M 96 29 C 96 13 103 8 110 8 C 117 8 124 13 124 29 C 124 41 119 49 110 50 C 101 49 96 41 96 29 Z"
+                    fill={hairFill}
+                  />
+                  <Path
+                    d="M 105 26 C 98 38 96 60 104 78 C 109 84 115 80 118 70 C 122 54 120 36 115 26 Z"
+                    fill={hairFill}
+                    stroke={skinStroke}
+                    strokeWidth={0.8}
+                  />
+                </>
+              )
+            ) : (
+              /* Male short sculpted hair */
+              <Path
+                d={
+                  side === 'front'
+                    ? 'M 93 25 C 92 12 100 6 110 6 C 120 6 128 12 127 25 C 124 17 118 14 110 14 C 102 14 96 17 93 25 Z'
+                    : 'M 93 28 C 92 12 100 6 110 6 C 120 6 128 12 127 28 C 125 36 120 40 110 40 C 100 40 95 36 93 28 Z'
+                }
+                fill={hairFill}
+              />
+            )}
+
             {/* Neck */}
             <Path
               d={
                 isFemale
-                  ? 'M 103 50 L 103 64 L 89 72 L 131 72 L 117 64 L 117 50 Z'
-                  : 'M 101 51 L 101 64 L 84 72 L 136 72 L 119 64 L 119 51 Z'
+                  ? 'M 104 50 L 104 64 L 94 72 L 126 72 L 116 64 L 116 50 Z'
+                  : 'M 100 52 L 100 64 L 80 71 L 140 71 L 120 64 L 120 52 Z'
               }
-              fill={silhouetteFill}
-              stroke={silhouetteStroke}
+              fill={skinBase}
+              stroke={skinStroke}
               strokeWidth={1.1}
             />
 
-            {/* Torso + Limbs Silhouette */}
+            {/* Torso + Limbs */}
             <Path
-              d={bodySilhouettePath}
-              fill={silhouetteFill}
-              stroke={silhouetteStroke}
-              strokeWidth={1.2}
+              d={bodyPath}
+              fill={skinBase}
+              stroke={skinStroke}
+              strokeWidth={1.25}
               strokeLinejoin="round"
             />
 
-            {/* Forearms & Knees contour details */}
-            <Path
-              d={
-                isFemale
-                  ? 'M 48 144 C 44 157 42 170 41 182 M 172 144 C 176 157 178 170 179 182 M 75 293 Q 83 298 92 293 M 128 293 Q 137 298 145 293'
-                  : 'M 41 142 C 37 156 35 170 34 182 M 179 142 C 183 156 185 170 186 182 M 75 293 Q 83 298 92 293 M 128 293 Q 137 298 145 293'
-              }
-              fill="none"
-              stroke={fiberLine}
-              strokeWidth={1.1}
-              strokeLinecap="round"
-            />
-
+            {/* ================= ANATOMICAL MUSCLES LAYER ================= */}
             {side === 'front' ? (
               <>
                 {/* Upper Traps */}
@@ -171,8 +213,8 @@ export function MuscleBodyMap({
                   <Path
                     d={
                       isFemale
-                        ? 'M 103 59 L 103 66 L 79 75 C 87 69 95 64 103 59 Z'
-                        : 'M 101 58 L 101 66 L 74 75 C 83 68 92 63 101 58 Z'
+                        ? 'M 104 60 L 104 67 L 83 75 C 90 69 97 64 104 60 Z'
+                        : 'M 100 58 L 100 66 L 70 74 C 80 67 90 62 100 58 Z'
                     }
                     fill={fillFor('back')}
                     stroke={strokeFor('back')}
@@ -181,8 +223,8 @@ export function MuscleBodyMap({
                   <Path
                     d={
                       isFemale
-                        ? 'M 117 59 L 117 66 L 141 75 C 133 69 125 64 117 59 Z'
-                        : 'M 119 58 L 119 66 L 146 75 C 137 68 128 63 119 58 Z'
+                        ? 'M 116 60 L 116 67 L 137 75 C 130 69 123 64 116 60 Z'
+                        : 'M 120 58 L 120 66 L 150 74 C 140 67 130 62 120 58 Z'
                     }
                     fill={fillFor('back')}
                     stroke={strokeFor('back')}
@@ -190,13 +232,13 @@ export function MuscleBodyMap({
                   />
                 </G>
 
-                {/* Deltoids (Shoulders) */}
+                {/* Shoulders (Deltoids) */}
                 <G onPress={() => toggle('shoulders')}>
                   <Path
                     d={
                       isFemale
-                        ? 'M 78 75 C 66 78 58 86 55 100 C 56 108 61 111 67 107 C 71 101 75 90 78 75 Z'
-                        : 'M 74 74 C 60 76 50 84 48 100 C 48 110 54 114 61 110 C 66 104 70 92 74 74 Z'
+                        ? 'M 82 75 C 71 78 63 86 61 99 C 62 107 67 110 72 106 C 76 100 79 90 82 75 Z'
+                        : 'M 71 73 C 55 75 44 84 42 101 C 43 111 49 116 57 111 C 63 105 67 92 71 73 Z'
                     }
                     fill={fillFor('shoulders')}
                     stroke={strokeFor('shoulders')}
@@ -205,32 +247,22 @@ export function MuscleBodyMap({
                   <Path
                     d={
                       isFemale
-                        ? 'M 142 75 C 154 78 162 86 165 100 C 164 108 159 111 153 107 C 149 101 145 90 142 75 Z'
-                        : 'M 146 74 C 160 76 170 84 172 100 C 172 110 166 114 159 110 C 154 104 150 92 146 74 Z'
+                        ? 'M 138 75 C 149 78 157 86 159 99 C 158 107 153 110 148 106 C 144 100 141 90 138 75 Z'
+                        : 'M 149 73 C 165 75 176 84 178 101 C 177 111 171 116 163 111 C 157 105 153 92 149 73 Z'
                     }
                     fill={fillFor('shoulders')}
                     stroke={strokeFor('shoulders')}
                     strokeWidth={strokeWidthFor('shoulders')}
-                  />
-                  <Path
-                    d={
-                      isFemale
-                        ? 'M 68 82 C 63 90 61 97 62 104 M 152 82 C 157 90 159 97 158 104'
-                        : 'M 62 81 C 57 90 55 98 56 106 M 158 81 C 163 90 165 98 164 106'
-                    }
-                    fill="none"
-                    stroke={fiberLine}
-                    strokeWidth={0.9}
                   />
                 </G>
 
-                {/* Chest (Pectorals — broader squared for male, contoured athletic for female) */}
+                {/* Chest (Pectorals) */}
                 <G onPress={() => toggle('chest')}>
                   <Path
                     d={
                       isFemale
-                        ? 'M 78 77 C 88 74 100 76 108 83 L 108 113 C 97 120 80 119 73 109 C 71 98 73 86 78 77 Z'
-                        : 'M 74 76 C 85 73 99 75 108 82 L 108 114 C 95 119 77 117 69 107 C 66 96 68 85 74 76 Z'
+                        ? 'M 81 77 C 90 74 101 76 108 83 L 108 113 C 97 119 82 118 76 108 C 74 97 76 86 81 77 Z'
+                        : 'M 71 75 C 83 72 99 74 108 82 L 108 115 C 94 120 74 118 65 108 C 62 96 65 84 71 75 Z'
                     }
                     fill={fillFor('chest')}
                     stroke={strokeFor('chest')}
@@ -239,120 +271,45 @@ export function MuscleBodyMap({
                   <Path
                     d={
                       isFemale
-                        ? 'M 142 77 C 132 74 120 76 112 83 L 112 113 C 123 120 140 119 147 109 C 149 98 147 86 142 77 Z'
-                        : 'M 146 76 C 135 73 121 75 112 82 L 112 114 C 125 119 143 117 151 107 C 154 96 152 85 146 76 Z'
+                        ? 'M 139 77 C 130 74 119 76 112 83 L 112 113 C 123 119 138 118 144 108 C 146 97 144 86 139 77 Z'
+                        : 'M 149 75 C 137 72 121 74 112 82 L 112 115 C 126 120 146 118 155 108 C 158 96 155 84 149 75 Z'
                     }
                     fill={fillFor('chest')}
                     stroke={strokeFor('chest')}
                     strokeWidth={strokeWidthFor('chest')}
-                  />
-                  <Path
-                    d={
-                      isFemale
-                        ? 'M 78 96 Q 92 102 105 97 M 142 96 Q 128 102 115 97'
-                        : 'M 75 94 Q 91 96 105 93 M 145 94 Q 129 96 115 93'
-                    }
-                    fill="none"
-                    stroke={fiberLine}
-                    strokeWidth={0.9}
                   />
                 </G>
 
-                {/* Biceps — Defined Long Head (outer), Short Head (inner) & Brachialis */}
+                {/* Biceps — 3 defined segments per arm (Long head, Short head, Brachialis) */}
                 <G onPress={() => toggle('biceps')}>
                   {isFemale ? (
                     <>
-                      {/* Left Arm: Long head (outer), Short head (inner), Brachialis */}
-                      <Path
-                        d="M 55 106 C 51 116 50 128 51 139 L 55 142 C 56 130 57 118 59 108 Z"
-                        fill={fillFor('biceps')}
-                        stroke={strokeFor('biceps')}
-                        strokeWidth={strokeWidthFor('biceps')}
-                      />
-                      <Path
-                        d="M 59 108 C 57 119 56 131 56 142 C 60 141 64 134 65 124 C 66 116 65 110 62 107 Z"
-                        fill={fillFor('biceps')}
-                        stroke={strokeFor('biceps')}
-                        strokeWidth={strokeWidthFor('biceps')}
-                      />
-                      <Path
-                        d="M 50 126 C 48 134 48 142 50 147 L 55 144 L 53 134 Z"
-                        fill={fillFor('biceps')}
-                        stroke={strokeFor('biceps')}
-                        strokeWidth={strokeWidthFor('biceps')}
-                      />
-                      {/* Right Arm: Long head, Short head, Brachialis */}
-                      <Path
-                        d="M 165 106 C 169 116 170 128 169 139 L 165 142 C 164 130 163 118 161 108 Z"
-                        fill={fillFor('biceps')}
-                        stroke={strokeFor('biceps')}
-                        strokeWidth={strokeWidthFor('biceps')}
-                      />
-                      <Path
-                        d="M 161 108 C 163 119 164 131 164 142 C 160 141 156 134 155 124 C 154 116 155 110 158 107 Z"
-                        fill={fillFor('biceps')}
-                        stroke={strokeFor('biceps')}
-                        strokeWidth={strokeWidthFor('biceps')}
-                      />
-                      <Path
-                        d="M 170 126 C 172 134 172 142 170 147 L 165 144 L 167 134 Z"
-                        fill={fillFor('biceps')}
-                        stroke={strokeFor('biceps')}
-                        strokeWidth={strokeWidthFor('biceps')}
-                      />
+                      <Path d="M 60 105 C 56 115 55 127 56 138 L 60 141 C 61 129 62 117 64 107 Z" fill={fillFor('biceps')} stroke={strokeFor('biceps')} strokeWidth={strokeWidthFor('biceps')} />
+                      <Path d="M 64 107 C 62 118 61 130 61 141 C 65 140 69 133 70 123 C 71 115 70 109 67 106 Z" fill={fillFor('biceps')} stroke={strokeFor('biceps')} strokeWidth={strokeWidthFor('biceps')} />
+                      <Path d="M 55 126 C 53 134 53 141 55 146 L 60 143 L 58 133 Z" fill={fillFor('biceps')} stroke={strokeFor('biceps')} strokeWidth={strokeWidthFor('biceps')} />
+                      <Path d="M 160 105 C 164 115 165 127 164 138 L 160 141 C 159 129 158 117 156 107 Z" fill={fillFor('biceps')} stroke={strokeFor('biceps')} strokeWidth={strokeWidthFor('biceps')} />
+                      <Path d="M 156 107 C 158 118 159 130 159 141 C 155 140 151 133 150 123 C 149 115 150 109 153 106 Z" fill={fillFor('biceps')} stroke={strokeFor('biceps')} strokeWidth={strokeWidthFor('biceps')} />
+                      <Path d="M 165 126 C 167 134 167 141 165 146 L 160 143 L 162 133 Z" fill={fillFor('biceps')} stroke={strokeFor('biceps')} strokeWidth={strokeWidthFor('biceps')} />
                     </>
                   ) : (
                     <>
-                      {/* Left Arm: Long head (outer peak), Short head (inner), Brachialis (lateral ridge) */}
-                      <Path
-                        d="M 48 107 C 43 118 42 131 44 142 L 50 145 C 51 132 52 119 54 109 Z"
-                        fill={fillFor('biceps')}
-                        stroke={strokeFor('biceps')}
-                        strokeWidth={strokeWidthFor('biceps')}
-                      />
-                      <Path
-                        d="M 54 109 C 52 120 51 133 51 145 C 56 144 60 136 62 126 C 63 117 62 110 58 108 Z"
-                        fill={fillFor('biceps')}
-                        stroke={strokeFor('biceps')}
-                        strokeWidth={strokeWidthFor('biceps')}
-                      />
-                      <Path
-                        d="M 43 128 C 40 136 41 144 44 149 L 49 146 L 46 136 Z"
-                        fill={fillFor('biceps')}
-                        stroke={strokeFor('biceps')}
-                        strokeWidth={strokeWidthFor('biceps')}
-                      />
-                      {/* Right Arm: Long head, Short head, Brachialis */}
-                      <Path
-                        d="M 172 107 C 177 118 178 131 176 142 L 170 145 C 169 132 168 119 166 109 Z"
-                        fill={fillFor('biceps')}
-                        stroke={strokeFor('biceps')}
-                        strokeWidth={strokeWidthFor('biceps')}
-                      />
-                      <Path
-                        d="M 166 109 C 168 120 169 133 169 145 C 164 144 160 136 158 126 C 157 117 158 110 162 108 Z"
-                        fill={fillFor('biceps')}
-                        stroke={strokeFor('biceps')}
-                        strokeWidth={strokeWidthFor('biceps')}
-                      />
-                      <Path
-                        d="M 177 128 C 180 136 179 144 176 149 L 171 146 L 174 136 Z"
-                        fill={fillFor('biceps')}
-                        stroke={strokeFor('biceps')}
-                        strokeWidth={strokeWidthFor('biceps')}
-                      />
+                      <Path d="M 42 108 C 36 120 35 133 38 144 L 45 147 C 46 134 47 121 50 110 Z" fill={fillFor('biceps')} stroke={strokeFor('biceps')} strokeWidth={strokeWidthFor('biceps')} />
+                      <Path d="M 50 110 C 47 122 46 135 46 147 C 52 146 57 138 59 127 C 60 118 59 111 54 109 Z" fill={fillFor('biceps')} stroke={strokeFor('biceps')} strokeWidth={strokeWidthFor('biceps')} />
+                      <Path d="M 36 130 C 33 138 34 146 38 151 L 44 148 L 40 138 Z" fill={fillFor('biceps')} stroke={strokeFor('biceps')} strokeWidth={strokeWidthFor('biceps')} />
+                      <Path d="M 178 108 C 184 120 185 133 182 144 L 175 147 C 174 134 173 121 170 110 Z" fill={fillFor('biceps')} stroke={strokeFor('biceps')} strokeWidth={strokeWidthFor('biceps')} />
+                      <Path d="M 170 110 C 173 122 174 135 174 147 C 168 146 163 138 161 127 C 160 118 161 111 166 109 Z" fill={fillFor('biceps')} stroke={strokeFor('biceps')} strokeWidth={strokeWidthFor('biceps')} />
+                      <Path d="M 184 130 C 187 138 186 146 182 151 L 176 148 L 180 138 Z" fill={fillFor('biceps')} stroke={strokeFor('biceps')} strokeWidth={strokeWidthFor('biceps')} />
                     </>
                   )}
                 </G>
 
-                {/* Core: 6-pack Rectus Abdominis + External Obliques */}
+                {/* Core: 6-pack + Obliques */}
                 <G onPress={() => toggle('core')}>
-                  {/* Obliques (narrower waist curve for female) */}
                   <Path
                     d={
                       isFemale
-                        ? 'M 75 119 L 90 123 L 91 184 L 78 178 C 80 158 78 138 75 119 Z'
-                        : 'M 71 118 L 87 123 L 88 186 L 74 180 C 70 160 69 138 71 118 Z'
+                        ? 'M 78 120 L 92 124 L 93 182 L 83 176 C 85 158 83 138 78 120 Z'
+                        : 'M 68 119 L 86 123 L 88 186 L 73 180 C 68 160 67 139 68 119 Z'
                     }
                     fill={fillFor('core')}
                     stroke={strokeFor('core')}
@@ -361,146 +318,100 @@ export function MuscleBodyMap({
                   <Path
                     d={
                       isFemale
-                        ? 'M 145 119 L 130 123 L 129 184 L 142 178 C 140 158 142 138 145 119 Z'
-                        : 'M 149 118 L 133 123 L 132 186 L 146 180 C 150 160 151 138 149 118 Z'
+                        ? 'M 142 120 L 128 124 L 127 182 L 137 176 C 135 158 137 138 142 120 Z'
+                        : 'M 152 119 L 134 123 L 132 186 L 147 180 C 152 160 153 139 152 119 Z'
                     }
                     fill={fillFor('core')}
                     stroke={strokeFor('core')}
                     strokeWidth={strokeWidthFor('core')}
                   />
-                  {/* Upper Abs */}
-                  <Path
-                    d="M 92 122 C 97 120 103 120 108 123 L 108 139 C 102 141 96 140 92 137 Z"
-                    fill={fillFor('core')}
-                    stroke={strokeFor('core')}
-                    strokeWidth={strokeWidthFor('core')}
-                  />
-                  <Path
-                    d="M 128 122 C 123 120 117 120 112 123 L 112 139 C 118 141 124 140 128 137 Z"
-                    fill={fillFor('core')}
-                    stroke={strokeFor('core')}
-                    strokeWidth={strokeWidthFor('core')}
-                  />
-                  {/* Mid Abs */}
-                  <Path
-                    d="M 92 142 C 97 144 103 144 108 143 L 108 159 C 102 161 96 160 92 157 Z"
-                    fill={fillFor('core')}
-                    stroke={strokeFor('core')}
-                    strokeWidth={strokeWidthFor('core')}
-                  />
-                  <Path
-                    d="M 128 142 C 123 144 117 144 112 143 L 112 159 C 118 161 124 160 128 157 Z"
-                    fill={fillFor('core')}
-                    stroke={strokeFor('core')}
-                    strokeWidth={strokeWidthFor('core')}
-                  />
-                  {/* Lower Abs */}
-                  <Path
-                    d="M 93 162 C 98 164 103 164 108 163 L 108 180 C 102 182 97 179 93 175 Z"
-                    fill={fillFor('core')}
-                    stroke={strokeFor('core')}
-                    strokeWidth={strokeWidthFor('core')}
-                  />
-                  <Path
-                    d="M 127 162 C 122 164 117 164 112 163 L 112 180 C 118 182 123 179 127 175 Z"
-                    fill={fillFor('core')}
-                    stroke={strokeFor('core')}
-                    strokeWidth={strokeWidthFor('core')}
-                  />
-                  {/* Lower V-taper abs */}
-                  <Path
-                    d="M 94 183 L 108 185 L 108 205 L 98 196 Z"
-                    fill={fillFor('core')}
-                    stroke={strokeFor('core')}
-                    strokeWidth={strokeWidthFor('core')}
-                  />
-                  <Path
-                    d="M 126 183 L 112 185 L 112 205 L 122 196 Z"
-                    fill={fillFor('core')}
-                    stroke={strokeFor('core')}
-                    strokeWidth={strokeWidthFor('core')}
-                  />
+                  <Path d="M 93 123 C 98 121 104 121 108 124 L 108 139 C 102 141 97 140 93 137 Z" fill={fillFor('core')} stroke={strokeFor('core')} strokeWidth={strokeWidthFor('core')} />
+                  <Path d="M 127 123 C 122 121 116 121 112 124 L 112 139 C 118 141 123 140 127 137 Z" fill={fillFor('core')} stroke={strokeFor('core')} strokeWidth={strokeWidthFor('core')} />
+                  <Path d="M 93 142 C 98 144 104 144 108 143 L 108 159 C 102 161 97 160 93 157 Z" fill={fillFor('core')} stroke={strokeFor('core')} strokeWidth={strokeWidthFor('core')} />
+                  <Path d="M 127 142 C 122 144 116 144 112 143 L 112 159 C 118 161 123 160 127 157 Z" fill={fillFor('core')} stroke={strokeFor('core')} strokeWidth={strokeWidthFor('core')} />
+                  <Path d="M 94 162 C 99 164 104 164 108 163 L 108 180 C 102 182 97 179 94 175 Z" fill={fillFor('core')} stroke={strokeFor('core')} strokeWidth={strokeWidthFor('core')} />
+                  <Path d="M 126 162 C 121 164 116 164 112 163 L 112 180 C 118 182 123 179 126 175 Z" fill={fillFor('core')} stroke={strokeFor('core')} strokeWidth={strokeWidthFor('core')} />
+                  <Path d="M 95 183 L 108 185 L 108 205 L 99 196 Z" fill={fillFor('core')} stroke={strokeFor('core')} strokeWidth={strokeWidthFor('core')} />
+                  <Path d="M 125 183 L 112 185 L 112 205 L 121 196 Z" fill={fillFor('core')} stroke={strokeFor('core')} strokeWidth={strokeWidthFor('core')} />
                 </G>
 
-                {/* Quadriceps (Legs) — Vastus Lateralis + Rectus Femoris + VMO */}
+                {/* Legs (Quadriceps: Vastus Lateralis, Rectus Femoris, VMO) */}
                 <G onPress={() => toggle('legs')}>
                   <Path
                     d={
                       isFemale
-                        ? 'M 68 202 C 62 224 63 256 71 284 L 80 284 C 77 256 78 228 82 208 Z'
-                        : 'M 72 204 C 65 224 65 256 71 284 L 80 284 C 77 256 78 228 82 208 Z'
+                        ? 'M 63 206 C 57 228 60 258 70 286 L 80 286 C 77 258 78 230 82 210 Z'
+                        : 'M 71 205 C 64 226 65 256 71 285 L 80 285 C 77 256 78 228 82 208 Z'
                     }
                     fill={fillFor('legs')}
                     stroke={strokeFor('legs')}
                     strokeWidth={strokeWidthFor('legs')}
                   />
-                  <Path
-                    d="M 83 208 L 96 214 L 93 284 L 81 284 C 79 256 80 230 83 208 Z"
-                    fill={fillFor('legs')}
-                    stroke={strokeFor('legs')}
-                    strokeWidth={strokeWidthFor('legs')}
-                  />
-                  <Path
-                    d="M 97 215 L 106 228 C 105 250 101 270 95 286 L 93 284 Z"
-                    fill={fillFor('legs')}
-                    stroke={strokeFor('legs')}
-                    strokeWidth={strokeWidthFor('legs')}
-                  />
+                  <Path d="M 83 209 L 96 215 L 93 285 L 81 285 C 79 257 80 231 83 209 Z" fill={fillFor('legs')} stroke={strokeFor('legs')} strokeWidth={strokeWidthFor('legs')} />
+                  <Path d="M 97 216 L 106 230 C 105 252 101 271 95 286 L 93 285 Z" fill={fillFor('legs')} stroke={strokeFor('legs')} strokeWidth={strokeWidthFor('legs')} />
                   <Path
                     d={
                       isFemale
-                        ? 'M 152 202 C 158 224 157 256 149 284 L 140 284 C 143 256 142 228 138 208 Z'
-                        : 'M 148 204 C 155 224 155 256 149 284 L 140 284 C 143 256 142 228 138 208 Z'
+                        ? 'M 157 206 C 163 228 160 258 150 286 L 140 286 C 143 258 142 230 138 210 Z'
+                        : 'M 149 205 C 156 226 155 256 149 285 L 140 285 C 143 256 142 228 138 208 Z'
                     }
                     fill={fillFor('legs')}
                     stroke={strokeFor('legs')}
                     strokeWidth={strokeWidthFor('legs')}
                   />
-                  <Path
-                    d="M 137 208 L 124 214 L 127 284 L 139 284 C 141 256 140 230 137 208 Z"
-                    fill={fillFor('legs')}
-                    stroke={strokeFor('legs')}
-                    strokeWidth={strokeWidthFor('legs')}
-                  />
-                  <Path
-                    d="M 123 215 L 114 228 C 115 250 119 270 125 286 L 127 284 Z"
-                    fill={fillFor('legs')}
-                    stroke={strokeFor('legs')}
-                    strokeWidth={strokeWidthFor('legs')}
-                  />
+                  <Path d="M 137 209 L 124 215 L 127 285 L 139 285 C 141 257 140 231 137 209 Z" fill={fillFor('legs')} stroke={strokeFor('legs')} strokeWidth={strokeWidthFor('legs')} />
+                  <Path d="M 123 216 L 114 230 C 115 252 119 271 125 286 L 127 285 Z" fill={fillFor('legs')} stroke={strokeFor('legs')} strokeWidth={strokeWidthFor('legs')} />
                 </G>
 
                 {/* Front Calves */}
                 <G onPress={() => toggle('calves')}>
-                  <Path
-                    d="M 73 306 C 68 324 70 348 76 368 L 87 368 C 93 348 94 324 91 306 C 85 309 78 309 73 306 Z"
-                    fill={fillFor('calves')}
-                    stroke={strokeFor('calves')}
-                    strokeWidth={strokeWidthFor('calves')}
-                  />
-                  <Path
-                    d="M 147 306 C 152 324 150 348 144 368 L 133 368 C 127 348 126 324 129 306 C 135 309 142 309 147 306 Z"
-                    fill={fillFor('calves')}
-                    stroke={strokeFor('calves')}
-                    strokeWidth={strokeWidthFor('calves')}
-                  />
-                  <Path
-                    d="M 81 312 L 82 362 M 139 312 L 138 362"
-                    fill="none"
-                    stroke={fiberLine}
-                    strokeWidth={0.9}
-                  />
+                  <Path d="M 73 306 C 68 324 70 348 76 368 L 87 368 C 93 348 94 324 91 306 C 85 309 78 309 73 306 Z" fill={fillFor('calves')} stroke={strokeFor('calves')} strokeWidth={strokeWidthFor('calves')} />
+                  <Path d="M 147 306 C 152 324 150 348 144 368 L 133 368 C 127 348 126 324 129 306 C 135 309 142 309 147 306 Z" fill={fillFor('calves')} stroke={strokeFor('calves')} strokeWidth={strokeWidthFor('calves')} />
                 </G>
+
+                {/* ================= ATHLETIC SPORTSWEAR OVERLAY (X-RAY ON SELECT) ================= */}
+                {isFemale ? (
+                  <>
+                    {/* Female Sports Bra — turns translucent when Chest/Core selected */}
+                    <Path
+                      d="M 86 73 L 94 74 L 94 90 Q 110 96 126 90 L 126 74 L 134 73 L 136 92 C 142 96 146 105 144 118 Q 110 122 76 118 C 74 105 78 96 84 92 Z"
+                      fill={clothesFill}
+                      fillOpacity={topOpacity}
+                      stroke={clothesStroke}
+                      strokeWidth={1}
+                      pointerEvents="none"
+                    />
+                    {/* Female Athletic Shorts — turns translucent when Legs/Glutes selected */}
+                    <Path
+                      d="M 78 182 Q 110 186 142 182 C 152 196 161 212 161 232 L 156 250 L 114 250 L 110 232 L 106 250 L 64 250 L 59 232 C 59 212 68 196 78 182 Z"
+                      fill={clothesFill}
+                      fillOpacity={bottomOpacity}
+                      stroke={clothesStroke}
+                      strokeWidth={1}
+                      pointerEvents="none"
+                    />
+                  </>
+                ) : (
+                  /* Male Athletic Shorts — turns translucent when Legs selected */
+                  <Path
+                    d="M 71 190 Q 110 194 149 190 L 154 224 L 152 258 L 115 258 L 110 228 L 105 258 L 68 258 L 66 224 Z"
+                    fill={clothesFill}
+                    fillOpacity={bottomOpacity}
+                    stroke={clothesStroke}
+                    strokeWidth={1}
+                    pointerEvents="none"
+                  />
+                )}
               </>
             ) : (
               <>
-                {/* Rear Deltoids (Shoulders) */}
+                {/* Rear Deltoids */}
                 <G onPress={() => toggle('shoulders')}>
                   <Path
                     d={
                       isFemale
-                        ? 'M 78 75 C 66 78 58 86 55 100 C 56 108 61 111 67 107 C 72 100 76 90 79 76 Z'
-                        : 'M 74 74 C 60 76 50 84 48 100 C 49 109 55 112 63 108 C 69 101 73 90 76 76 Z'
+                        ? 'M 82 75 C 71 78 63 86 61 99 C 62 107 67 110 72 106 C 76 100 80 90 83 76 Z'
+                        : 'M 71 73 C 55 75 44 84 42 101 C 43 111 49 116 57 111 C 63 105 68 92 72 75 Z'
                     }
                     fill={fillFor('shoulders')}
                     stroke={strokeFor('shoulders')}
@@ -509,8 +420,8 @@ export function MuscleBodyMap({
                   <Path
                     d={
                       isFemale
-                        ? 'M 142 75 C 154 78 162 86 165 100 C 164 108 159 111 153 107 C 148 100 144 90 141 76 Z'
-                        : 'M 146 74 C 160 76 170 84 172 100 C 171 109 165 112 157 108 C 151 101 147 90 144 76 Z'
+                        ? 'M 138 75 C 149 78 157 86 159 99 C 158 107 153 110 148 106 C 144 100 140 90 137 76 Z'
+                        : 'M 149 73 C 165 75 176 84 178 101 C 177 111 171 116 163 111 C 157 105 152 92 148 75 Z'
                     }
                     fill={fillFor('shoulders')}
                     stroke={strokeFor('shoulders')}
@@ -518,13 +429,13 @@ export function MuscleBodyMap({
                   />
                 </G>
 
-                {/* Back: Traps + Lats + Spinal Erectors */}
+                {/* Back: Traps + Lats + Lower Back */}
                 <G onPress={() => toggle('back')}>
                   <Path
                     d={
                       isFemale
-                        ? 'M 103 59 L 117 59 L 140 77 L 127 98 L 110 130 L 93 98 L 80 77 Z'
-                        : 'M 101 58 L 119 58 L 145 76 L 130 98 L 110 132 L 90 98 L 75 76 Z'
+                        ? 'M 104 60 L 116 60 L 137 77 L 125 98 L 110 128 L 95 98 L 83 77 Z'
+                        : 'M 100 58 L 120 58 L 148 75 L 131 98 L 110 134 L 89 98 L 72 75 Z'
                     }
                     fill={fillFor('back')}
                     stroke={strokeFor('back')}
@@ -533,8 +444,8 @@ export function MuscleBodyMap({
                   <Path
                     d={
                       isFemale
-                        ? 'M 76 96 C 72 115 74 142 81 163 L 97 152 L 106 130 L 90 99 Z'
-                        : 'M 72 95 C 65 116 68 144 77 166 L 96 154 L 106 132 L 88 99 Z'
+                        ? 'M 79 97 C 76 116 78 140 84 160 L 98 150 L 106 129 L 92 99 Z'
+                        : 'M 68 95 C 61 117 64 145 75 167 L 95 154 L 106 133 L 87 99 Z'
                     }
                     fill={fillFor('back')}
                     stroke={strokeFor('back')}
@@ -543,127 +454,48 @@ export function MuscleBodyMap({
                   <Path
                     d={
                       isFemale
-                        ? 'M 144 96 C 148 115 146 142 139 163 L 123 152 L 114 130 L 130 99 Z'
-                        : 'M 148 95 C 155 116 152 144 143 166 L 124 154 L 114 132 L 132 99 Z'
+                        ? 'M 141 97 C 144 116 142 140 136 160 L 122 150 L 114 129 L 128 99 Z'
+                        : 'M 152 95 C 159 117 156 145 145 167 L 125 154 L 114 133 L 133 99 Z'
                     }
                     fill={fillFor('back')}
                     stroke={strokeFor('back')}
                     strokeWidth={strokeWidthFor('back')}
                   />
-                  <Path
-                    d="M 96 155 L 108 136 L 108 184 L 82 182 L 80 166 Z"
-                    fill={fillFor('back')}
-                    stroke={strokeFor('back')}
-                    strokeWidth={strokeWidthFor('back')}
-                  />
-                  <Path
-                    d="M 124 155 L 112 136 L 112 184 L 138 182 L 140 166 Z"
-                    fill={fillFor('back')}
-                    stroke={strokeFor('back')}
-                    strokeWidth={strokeWidthFor('back')}
-                  />
-                  <Path
-                    d="M 110 66 L 110 184"
-                    fill="none"
-                    stroke={fiberLine}
-                    strokeWidth={1.1}
-                  />
+                  <Path d="M 97 152 L 108 135 L 108 182 L 84 179 L 83 163 Z" fill={fillFor('back')} stroke={strokeFor('back')} strokeWidth={strokeWidthFor('back')} />
+                  <Path d="M 123 152 L 112 135 L 112 182 L 136 179 L 137 163 Z" fill={fillFor('back')} stroke={strokeFor('back')} strokeWidth={strokeWidthFor('back')} />
+                  <Path d="M 110 66 L 110 182" fill="none" stroke={fiberLine} strokeWidth={1.1} />
                 </G>
 
-                {/* Triceps — Defined 3 Heads: Lateral (outer), Long (inner) & Medial (lower) */}
+                {/* Triceps — 3 defined heads per arm (Lateral, Long, Medial) */}
                 <G onPress={() => toggle('triceps')}>
                   {isFemale ? (
                     <>
-                      {/* Left Arm: Lateral, Long, Medial */}
-                      <Path
-                        d="M 55 106 C 50 116 49 128 51 138 L 56 134 L 58 109 Z"
-                        fill={fillFor('triceps')}
-                        stroke={strokeFor('triceps')}
-                        strokeWidth={strokeWidthFor('triceps')}
-                      />
-                      <Path
-                        d="M 59 109 L 57 134 L 63 137 C 66 127 66 116 63 108 Z"
-                        fill={fillFor('triceps')}
-                        stroke={strokeFor('triceps')}
-                        strokeWidth={strokeWidthFor('triceps')}
-                      />
-                      <Path
-                        d="M 51 139 L 57 135 L 62 138 L 56 149 Z"
-                        fill={fillFor('triceps')}
-                        stroke={strokeFor('triceps')}
-                        strokeWidth={strokeWidthFor('triceps')}
-                      />
-                      {/* Right Arm: Lateral, Long, Medial */}
-                      <Path
-                        d="M 165 106 C 170 116 171 128 169 138 L 164 134 L 162 109 Z"
-                        fill={fillFor('triceps')}
-                        stroke={strokeFor('triceps')}
-                        strokeWidth={strokeWidthFor('triceps')}
-                      />
-                      <Path
-                        d="M 161 109 L 163 134 L 157 137 C 154 127 154 116 157 108 Z"
-                        fill={fillFor('triceps')}
-                        stroke={strokeFor('triceps')}
-                        strokeWidth={strokeWidthFor('triceps')}
-                      />
-                      <Path
-                        d="M 169 139 L 163 135 L 158 138 L 164 149 Z"
-                        fill={fillFor('triceps')}
-                        stroke={strokeFor('triceps')}
-                        strokeWidth={strokeWidthFor('triceps')}
-                      />
+                      <Path d="M 60 105 C 55 115 54 127 56 137 L 61 133 L 63 108 Z" fill={fillFor('triceps')} stroke={strokeFor('triceps')} strokeWidth={strokeWidthFor('triceps')} />
+                      <Path d="M 64 108 L 62 133 L 68 136 C 71 126 71 115 68 107 Z" fill={fillFor('triceps')} stroke={strokeFor('triceps')} strokeWidth={strokeWidthFor('triceps')} />
+                      <Path d="M 56 138 L 62 134 L 67 137 L 61 148 Z" fill={fillFor('triceps')} stroke={strokeFor('triceps')} strokeWidth={strokeWidthFor('triceps')} />
+                      <Path d="M 160 105 C 165 115 166 127 164 137 L 159 133 L 157 108 Z" fill={fillFor('triceps')} stroke={strokeFor('triceps')} strokeWidth={strokeWidthFor('triceps')} />
+                      <Path d="M 156 108 L 158 133 L 152 136 C 149 126 149 115 152 107 Z" fill={fillFor('triceps')} stroke={strokeFor('triceps')} strokeWidth={strokeWidthFor('triceps')} />
+                      <Path d="M 164 138 L 158 134 L 153 137 L 159 148 Z" fill={fillFor('triceps')} stroke={strokeFor('triceps')} strokeWidth={strokeWidthFor('triceps')} />
                     </>
                   ) : (
                     <>
-                      {/* Left Arm: Lateral, Long, Medial */}
-                      <Path
-                        d="M 48 107 C 43 118 42 130 44 140 L 51 135 L 53 109 Z"
-                        fill={fillFor('triceps')}
-                        stroke={strokeFor('triceps')}
-                        strokeWidth={strokeWidthFor('triceps')}
-                      />
-                      <Path
-                        d="M 54 109 L 52 135 L 59 138 C 63 128 63 116 59 108 Z"
-                        fill={fillFor('triceps')}
-                        stroke={strokeFor('triceps')}
-                        strokeWidth={strokeWidthFor('triceps')}
-                      />
-                      <Path
-                        d="M 45 141 L 52 136 L 58 139 L 51 150 Z"
-                        fill={fillFor('triceps')}
-                        stroke={strokeFor('triceps')}
-                        strokeWidth={strokeWidthFor('triceps')}
-                      />
-                      {/* Right Arm: Lateral, Long, Medial */}
-                      <Path
-                        d="M 172 107 C 177 118 178 130 176 140 L 169 135 L 167 109 Z"
-                        fill={fillFor('triceps')}
-                        stroke={strokeFor('triceps')}
-                        strokeWidth={strokeWidthFor('triceps')}
-                      />
-                      <Path
-                        d="M 166 109 L 168 135 L 161 138 C 157 128 157 116 161 108 Z"
-                        fill={fillFor('triceps')}
-                        stroke={strokeFor('triceps')}
-                        strokeWidth={strokeWidthFor('triceps')}
-                      />
-                      <Path
-                        d="M 175 141 L 168 136 L 162 139 L 169 150 Z"
-                        fill={fillFor('triceps')}
-                        stroke={strokeFor('triceps')}
-                        strokeWidth={strokeWidthFor('triceps')}
-                      />
+                      <Path d="M 42 108 C 36 120 35 132 38 142 L 46 136 L 48 110 Z" fill={fillFor('triceps')} stroke={strokeFor('triceps')} strokeWidth={strokeWidthFor('triceps')} />
+                      <Path d="M 49 110 L 47 136 L 55 140 C 60 129 60 117 55 109 Z" fill={fillFor('triceps')} stroke={strokeFor('triceps')} strokeWidth={strokeWidthFor('triceps')} />
+                      <Path d="M 39 143 L 47 138 L 54 141 L 46 152 Z" fill={fillFor('triceps')} stroke={strokeFor('triceps')} strokeWidth={strokeWidthFor('triceps')} />
+                      <Path d="M 178 108 C 184 120 185 132 182 142 L 174 136 L 172 110 Z" fill={fillFor('triceps')} stroke={strokeFor('triceps')} strokeWidth={strokeWidthFor('triceps')} />
+                      <Path d="M 171 110 L 173 136 L 165 140 C 160 129 160 117 165 109 Z" fill={fillFor('triceps')} stroke={strokeFor('triceps')} strokeWidth={strokeWidthFor('triceps')} />
+                      <Path d="M 181 143 L 173 138 L 166 141 L 174 152 Z" fill={fillFor('triceps')} stroke={strokeFor('triceps')} strokeWidth={strokeWidthFor('triceps')} />
                     </>
                   )}
                 </G>
 
-                {/* Glutes — Fuller anatomical curve for female, compact athletic for male */}
+                {/* Glutes */}
                 <G onPress={() => toggle('glutes')}>
                   <Path
                     d={
                       isFemale
-                        ? 'M 75 184 C 90 182 103 187 109 197 L 109 233 C 92 238 69 233 63 218 C 62 203 67 191 75 184 Z'
-                        : 'M 76 186 C 90 184 102 188 109 198 L 109 229 C 95 234 74 230 68 216 C 67 204 70 193 76 186 Z'
+                        ? 'M 78 182 C 92 180 103 186 109 196 L 109 236 C 90 242 64 236 59 218 C 58 202 66 189 78 182 Z'
+                        : 'M 74 186 C 89 184 102 188 109 198 L 109 229 C 95 234 73 230 68 216 C 67 204 69 193 74 186 Z'
                     }
                     fill={fillFor('glutes')}
                     stroke={strokeFor('glutes')}
@@ -672,8 +504,8 @@ export function MuscleBodyMap({
                   <Path
                     d={
                       isFemale
-                        ? 'M 145 184 C 130 182 117 187 111 197 L 111 233 C 128 238 151 233 157 218 C 158 203 153 191 145 184 Z'
-                        : 'M 144 186 C 130 184 118 188 111 198 L 111 229 C 125 234 146 230 152 216 C 153 204 150 193 144 186 Z'
+                        ? 'M 142 182 C 128 180 117 186 111 196 L 111 236 C 130 242 156 236 161 218 C 162 202 154 189 142 182 Z'
+                        : 'M 146 186 C 131 184 118 188 111 198 L 111 229 C 125 234 147 230 152 216 C 153 204 151 193 146 186 Z'
                     }
                     fill={fillFor('glutes')}
                     stroke={strokeFor('glutes')}
@@ -683,65 +515,54 @@ export function MuscleBodyMap({
 
                 {/* Hamstrings */}
                 <G onPress={() => toggle('legs')}>
-                  <Path
-                    d="M 70 230 C 79 238 95 239 106 233 L 100 288 L 72 288 C 67 268 67 248 70 230 Z"
-                    fill={fillFor('legs')}
-                    stroke={strokeFor('legs')}
-                    strokeWidth={strokeWidthFor('legs')}
-                  />
-                  <Path
-                    d="M 150 230 C 141 238 125 239 114 233 L 120 288 L 148 288 C 153 268 153 248 150 230 Z"
-                    fill={fillFor('legs')}
-                    stroke={strokeFor('legs')}
-                    strokeWidth={strokeWidthFor('legs')}
-                  />
-                  <Path
-                    d="M 86 238 L 85 284 M 134 238 L 135 284"
-                    fill="none"
-                    stroke={fiberLine}
-                    strokeWidth={1}
-                  />
+                  <Path d="M 67 232 C 77 240 94 241 106 235 L 100 289 L 71 289 C 66 269 64 250 67 232 Z" fill={fillFor('legs')} stroke={strokeFor('legs')} strokeWidth={strokeWidthFor('legs')} />
+                  <Path d="M 153 232 C 143 240 126 241 114 235 L 120 289 L 149 289 C 154 269 156 250 153 232 Z" fill={fillFor('legs')} stroke={strokeFor('legs')} strokeWidth={strokeWidthFor('legs')} />
+                  <Path d="M 85 240 L 84 284 M 135 240 L 136 284" fill="none" stroke={fiberLine} strokeWidth={1} />
                 </G>
 
-                {/* Rear Calves — Twin-head Gastrocnemius + Achilles */}
+                {/* Rear Calves */}
                 <G onPress={() => toggle('calves')}>
-                  <Path
-                    d="M 73 302 C 67 318 68 338 75 352 L 82 346 L 82 304 Z"
-                    fill={fillFor('calves')}
-                    stroke={strokeFor('calves')}
-                    strokeWidth={strokeWidthFor('calves')}
-                  />
-                  <Path
-                    d="M 92 302 C 97 318 95 338 89 352 L 83 346 L 83 304 Z"
-                    fill={fillFor('calves')}
-                    stroke={strokeFor('calves')}
-                    strokeWidth={strokeWidthFor('calves')}
-                  />
-                  <Path
-                    d="M 76 352 L 82 348 L 88 352 L 86 374 L 78 374 Z"
-                    fill={fillFor('calves')}
-                    stroke={strokeFor('calves')}
-                    strokeWidth={strokeWidthFor('calves')}
-                  />
-                  <Path
-                    d="M 128 302 C 123 318 125 338 131 352 L 137 346 L 137 304 Z"
-                    fill={fillFor('calves')}
-                    stroke={strokeFor('calves')}
-                    strokeWidth={strokeWidthFor('calves')}
-                  />
-                  <Path
-                    d="M 147 302 C 153 318 152 338 145 352 L 138 346 L 138 304 Z"
-                    fill={fillFor('calves')}
-                    stroke={strokeFor('calves')}
-                    strokeWidth={strokeWidthFor('calves')}
-                  />
-                  <Path
-                    d="M 132 352 L 138 348 L 144 352 L 142 374 L 134 374 Z"
-                    fill={fillFor('calves')}
-                    stroke={strokeFor('calves')}
-                    strokeWidth={strokeWidthFor('calves')}
-                  />
+                  <Path d="M 73 302 C 67 318 68 338 75 352 L 82 346 L 82 304 Z" fill={fillFor('calves')} stroke={strokeFor('calves')} strokeWidth={strokeWidthFor('calves')} />
+                  <Path d="M 92 302 C 97 318 95 338 89 352 L 83 346 L 83 304 Z" fill={fillFor('calves')} stroke={strokeFor('calves')} strokeWidth={strokeWidthFor('calves')} />
+                  <Path d="M 76 352 L 82 348 L 88 352 L 86 374 L 78 374 Z" fill={fillFor('calves')} stroke={strokeFor('calves')} strokeWidth={strokeWidthFor('calves')} />
+                  <Path d="M 128 302 C 123 318 125 338 131 352 L 137 346 L 137 304 Z" fill={fillFor('calves')} stroke={strokeFor('calves')} strokeWidth={strokeWidthFor('calves')} />
+                  <Path d="M 147 302 C 153 318 152 338 145 352 L 138 346 L 138 304 Z" fill={fillFor('calves')} stroke={strokeFor('calves')} strokeWidth={strokeWidthFor('calves')} />
+                  <Path d="M 132 352 L 138 348 L 144 352 L 142 374 L 134 374 Z" fill={fillFor('calves')} stroke={strokeFor('calves')} strokeWidth={strokeWidthFor('calves')} />
                 </G>
+
+                {/* ================= ATHLETIC SPORTSWEAR OVERLAY (BACK X-RAY) ================= */}
+                {isFemale ? (
+                  <>
+                    {/* Female Racerback Sports Bra — turns translucent when Back selected */}
+                    <Path
+                      d="M 88 74 L 96 74 L 106 96 L 114 96 L 124 74 L 132 74 L 132 106 L 141 112 L 140 122 Q 110 124 80 122 L 79 112 L 88 106 Z"
+                      fill={clothesFill}
+                      fillOpacity={topOpacity}
+                      stroke={clothesStroke}
+                      strokeWidth={1}
+                      pointerEvents="none"
+                    />
+                    {/* Female Athletic Shorts — turns translucent when Glutes/Legs selected */}
+                    <Path
+                      d="M 78 182 Q 110 185 142 182 C 153 196 161 212 161 232 L 156 250 L 114 250 L 110 234 L 106 250 L 64 250 L 59 232 C 59 212 67 196 78 182 Z"
+                      fill={clothesFill}
+                      fillOpacity={bottomOpacity}
+                      stroke={clothesStroke}
+                      strokeWidth={1}
+                      pointerEvents="none"
+                    />
+                  </>
+                ) : (
+                  /* Male Athletic Shorts — turns translucent when Glutes/Legs selected */
+                  <Path
+                    d="M 71 190 Q 110 194 149 190 L 154 224 L 152 258 L 115 258 L 110 228 L 105 258 L 68 258 L 66 224 Z"
+                    fill={clothesFill}
+                    fillOpacity={bottomOpacity}
+                    stroke={clothesStroke}
+                    strokeWidth={1}
+                    pointerEvents="none"
+                  />
+                )}
               </>
             )}
           </Svg>
