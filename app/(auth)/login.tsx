@@ -53,7 +53,7 @@ export default function LoginScreen() {
       return 'Correo o contraseña incorrectos.';
     }
     if (lower.includes('email not confirmed')) {
-      return 'Tu correo aún no está confirmado. Ingresa el código de 6 dígitos que enviamos a tu correo.';
+      return 'Tu correo aún no está confirmado. Ingresa el código de verificación que enviamos a tu correo.';
     }
     if (lower.includes('user already registered')) {
       return 'Ya existe una cuenta registrada con este correo.';
@@ -71,8 +71,8 @@ export default function LoginScreen() {
     setErrorMsg(null);
     setInfoMsg(null);
     const cleaned = otpCode.replace(/\D/g, '');
-    if (cleaned.length !== 6) {
-      setErrorMsg('Ingresa el código de 6 dígitos enviado a tu correo.');
+    if (cleaned.length < 6 || cleaned.length > 8) {
+      setErrorMsg('Ingresa el código de verificación enviado a tu correo (6 a 8 dígitos).');
       return;
     }
 
@@ -97,7 +97,7 @@ export default function LoginScreen() {
       if (error) {
         setErrorMsg(formatAuthError(error));
       } else {
-        setInfoMsg('Enviamos un nuevo código de 6 dígitos a tu correo.');
+        setInfoMsg('Enviamos un nuevo código de verificación a tu correo.');
         setResendCooldown(60);
       }
     } finally {
@@ -160,7 +160,7 @@ export default function LoginScreen() {
           setOtpCode('');
           setResendCooldown(60);
           setInfoMsg(
-            'Te enviamos un código de 6 dígitos a tu correo. Ingrésalo aquí para activar tu cuenta.'
+            'Te enviamos un código de verificación a tu correo. Ingrésalo aquí para activar tu cuenta.'
           );
           setMode('verify');
         }
@@ -213,7 +213,7 @@ export default function LoginScreen() {
                 Verifica tu correo
               </Text>
               <Text style={[styles.verifySubtitle, { color: theme.textMuted }]}>
-                Ingresa el código de 6 dígitos que enviamos a{' '}
+                Ingresa el código de verificación que enviamos a{' '}
                 <Text style={{ color: theme.text, fontWeight: '700' }}>
                   {email.trim()}
                 </Text>
@@ -226,10 +226,10 @@ export default function LoginScreen() {
               </Text>
               <TextInput
                 value={otpCode}
-                onChangeText={(txt) => setOtpCode(txt.replace(/\D/g, '').slice(0, 6))}
+                onChangeText={(txt) => setOtpCode(txt.replace(/\D/g, '').slice(0, 8))}
                 keyboardType="number-pad"
-                maxLength={6}
-                placeholder="000000"
+                maxLength={8}
+                placeholder="00000000"
                 placeholderTextColor={theme.textMuted}
                 textContentType="oneTimeCode"
                 autoComplete="one-time-code"
@@ -617,11 +617,11 @@ const styles = StyleSheet.create({
   otpInput: {
     borderWidth: 1,
     borderRadius: 14,
-    paddingHorizontal: 16,
+    paddingHorizontal: 14,
     paddingVertical: 14,
-    fontSize: 26,
+    fontSize: 22,
     fontWeight: '800',
-    letterSpacing: 10,
+    letterSpacing: 6,
     textAlign: 'center',
   },
   verifyActions: { alignItems: 'center', gap: 12, marginTop: 4 },
