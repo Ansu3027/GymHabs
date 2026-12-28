@@ -30,6 +30,7 @@ export const NOTIFICATION_SOUND_OPTIONS: {
 ];
 
 const SOUND_STORAGE_KEY = '@gymhabs_notification_sound';
+const REST_TIMER_NOTIF_KEY = '@gymhabs_rest_timer_notif_id';
 const DEFAULT_CHANNEL_ID = 'gymhabs-reminders';
 const createdChannels = new Set<string>();
 
@@ -487,4 +488,59 @@ export async function resyncAllUserReminders(
   }
 
   return { scheduled, granted: true };
+}
+
+export async function cancelRestTimerNotification(): Promise<void> {
+  if (Platform.OS === 'web') return;
+  try {
+    const existingId = await AsyncStorage.getItem(REST_TIMER_NOTIF_KEY);
+    if (existingId) {
+      await Notifications.cancelScheduledNotificationAsync(existingId).catch(() => {});
+      await AsyncStorage.removeItem(REST_TIMER_NOTIF_KEY);
+    }
+  } catch {
+    // Ignore storage/cancel errors
+  }
+}
+
+export async function scheduleRestTimerNotification(
+  endAtMs: number,
+  exerciseName?: string
+): Promise<string | null> {
+  if (Platform.OS === 'web') return null;
+  if (!Number.isFinite(endAtMs) || endAtMs <= Date.now() + 1000) {
+    await cancelRestTimerNotification();
+    return null;
+  }
+
+  const granted = await ensureNotificationPermissions();
+  if (!granted) return null;
+
+  await cancelRestTimerNotification();
+
+  const { sound, channelId } = await resolveSoundAndChannel();
+
+  try {
+    const id = await Notifications.scheduleNotificationAsync({
+      content: {
+        title: '⏱️ ¡Descanso terminado!',
+        body: exerciseName
+          ? `Listo para tu siguiente serie de ${exerciseName}.`
+          : 'Listo para tu siguiente serie. ¡A darle!',
+        sound,
+        priority: Notifications.AndroidNotificationPriority.MAX,
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: new Date(endAtMs),
+        delivery: 'alarmClock',
+        ...(channelId ? { channelId } : {}),
+      },
+    });
+    await AsyncStorage.setItem(REST_TIMER_NOTIF_KEY, id);
+    return id;
+  } catch (err) {
+    console.warn('[GymHabs] Error programando notificación de descanso:', err);
+    return null;
+  }
 }

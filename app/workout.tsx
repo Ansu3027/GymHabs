@@ -51,6 +51,10 @@ import {
   saveCompletedWorkout,
   saveRoutineTemplate,
 } from '@/lib/gym';
+import {
+  cancelRestTimerNotification,
+  scheduleRestTimerNotification,
+} from '@/lib/notifications';
 import { useAuth } from '@/providers/AuthProvider';
 import { useAppTheme } from '@/providers/ThemeProvider';
 import {
@@ -131,7 +135,17 @@ export default function ActiveWorkoutScreen() {
   // Rest timer state (timestamp-based so it stays accurate even if app is backgrounded/closed)
   const [restEndAt, setRestEndAt] = useState<number | null>(null);
   const [restRemaining, setRestRemaining] = useState<number>(0);
+  const restExerciseNameRef = useRef<string | undefined>(undefined);
   const restRunning = restEndAt !== null && restRemaining > 0;
+
+  // Schedule exact OS notification whenever restEndAt is set or adjusted (+15s / -15s / resumed)
+  useEffect(() => {
+    if (restEndAt !== null && restEndAt > Date.now() + 1000) {
+      scheduleRestTimerNotification(restEndAt, restExerciseNameRef.current).catch(
+        () => {}
+      );
+    }
+  }, [restEndAt]);
 
   useEffect(() => {
     const syncTimers = () => {
@@ -289,8 +303,9 @@ export default function ActiveWorkoutScreen() {
     };
   }, [user, routineId, resume, unit]);
 
-  const startRestTimer = (seconds: number) => {
+  const startRestTimer = (seconds: number, exerciseName?: string) => {
     const endAt = Date.now() + seconds * 1000;
+    restExerciseNameRef.current = exerciseName;
     setRestEndAt(endAt);
     setRestRemaining(seconds);
   };
@@ -444,6 +459,7 @@ export default function ActiveWorkoutScreen() {
     const now = Date.now();
     let shouldStartTimer = false;
     let timerSeconds = defaultRest;
+    let timerExerciseName: string | undefined;
 
     setBlocks((prev) =>
       prev.map((block) => {
@@ -456,6 +472,7 @@ export default function ActiveWorkoutScreen() {
               if (nextCompleted) {
                 shouldStartTimer = true;
                 timerSeconds = block.restSeconds;
+                timerExerciseName = block.exercise.name_es;
                 return {
                   ...s,
                   completed: true,
@@ -490,7 +507,7 @@ export default function ActiveWorkoutScreen() {
       if (Platform.OS !== 'web') {
         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
       }
-      startRestTimer(timerSeconds);
+      startRestTimer(timerSeconds, timerExerciseName);
     }
   };
 
@@ -544,6 +561,7 @@ export default function ActiveWorkoutScreen() {
       }
 
       isFinishedRef.current = true;
+      await cancelRestTimerNotification();
       await clearActiveWorkoutDraft();
       if (Platform.OS !== 'web') {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
@@ -595,6 +613,7 @@ export default function ActiveWorkoutScreen() {
           style: 'destructive',
           onPress: async () => {
             isFinishedRef.current = true;
+            await cancelRestTimerNotification();
             await clearActiveWorkoutDraft();
             router.back();
           },
@@ -936,9 +955,17 @@ export default function ActiveWorkoutScreen() {
           </View>
           <View style={styles.timerControls}>
             <Pressable
-              onPress={() =>
-                setRestEndAt((end) => (end ? Math.max(Date.now(), end - 15000) : null))
-              }
+              onPress={() => {
+                setRestEndAt((end) => {
+                  if (!end) return null;
+                  const next = end - 15000;
+                  if (next <= Date.now() + 1000) {
+                    cancelRestTimerNotification().catch(() => {});
+                    return null;
+                  }
+                  return next;
+                });
+              }}
               style={[styles.timerChip, { backgroundColor: theme.inputBg }]}>
               <Text style={[styles.timerChipText, { color: theme.text }]}>-15s</Text>
             </Pressable>
@@ -953,6 +980,7 @@ export default function ActiveWorkoutScreen() {
               onPress={() => {
                 setRestEndAt(null);
                 setRestRemaining(0);
+                cancelRestTimerNotification().catch(() => {});
               }}
               style={[styles.timerChip, { backgroundColor: Palette.gym }]}>
               <Text style={[styles.timerChipText, { color: '#FFFFFF' }]}>Saltar</Text>
