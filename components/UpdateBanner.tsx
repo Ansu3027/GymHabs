@@ -1,4 +1,4 @@
-import { Download, RefreshCw } from 'lucide-react-native';
+import { Download, RefreshCw, X } from 'lucide-react-native';
 import React, { useEffect, useState } from 'react';
 import { AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -8,6 +8,7 @@ import { useAppTheme } from '@/providers/ThemeProvider';
 export function UpdateBanner() {
   const { accent } = useAppTheme();
   const [ready, setReady] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
   const [reloading, setReloading] = useState(false);
 
   useEffect(() => {
@@ -39,7 +40,7 @@ export function UpdateBanner() {
     };
   }, []);
 
-  if (!ready) return null;
+  if (!ready || dismissed) return null;
 
   const handleApply = async () => {
     setReloading(true);
@@ -58,15 +59,25 @@ export function UpdateBanner() {
           Nueva actualización lista
         </Text>
       </View>
-      <Pressable
-        onPress={handleApply}
-        disabled={reloading}
-        style={[styles.btn, { opacity: reloading ? 0.7 : 1 }]}>
-        <RefreshCw size={12} color={accent} />
-        <Text style={[styles.btnText, { color: accent }]}>
-          {reloading ? 'Aplicando...' : 'Actualizar'}
-        </Text>
-      </Pressable>
+      <View style={styles.actions}>
+        <Pressable
+          onPress={handleApply}
+          disabled={reloading}
+          style={[styles.btn, { opacity: reloading ? 0.7 : 1 }]}>
+          <RefreshCw size={12} color={accent} />
+          <Text style={[styles.btnText, { color: accent }]}>
+            {reloading ? 'Aplicando...' : 'Actualizar'}
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={() => setDismissed(true)}
+          disabled={reloading}
+          hitSlop={8}
+          accessibilityLabel="Cerrar aviso de actualización"
+          style={styles.dismissBtn}>
+          <X size={15} color="#FFFFFF" />
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -91,6 +102,11 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   btn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -99,6 +115,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     borderRadius: 99,
+  },
+  dismissBtn: {
+    padding: 4,
+    opacity: 0.9,
   },
   btnText: {
     fontSize: 12,
