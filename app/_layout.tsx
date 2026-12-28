@@ -14,6 +14,7 @@ import 'react-native-reanimated';
 
 import '@/lib/notifications';
 import { OfflineBanner } from '@/components/OfflineBanner';
+import { UpdateBanner } from '@/components/UpdateBanner';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { AppThemeProvider, useAppTheme } from '@/providers/ThemeProvider';
 
@@ -89,6 +90,7 @@ function RootLayoutNav() {
     <ThemeProvider value={scheme === 'dark' ? DarkTheme : DefaultTheme}>
       <View style={{ flex: 1 }}>
         <OfflineBanner />
+        <UpdateBanner />
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(auth)" />
           <Stack.Screen name="(tabs)" />

@@ -5,6 +5,7 @@ import {
   Cloud,
   CloudDownload,
   CloudUpload,
+  Download,
   ExternalLink,
   FileText,
   HardDriveDownload,
@@ -37,6 +38,11 @@ import {
   View,
 } from 'react-native';
 
+import {
+  applyOtaUpdateNow,
+  checkAndFetchOtaUpdate,
+  getAppUpdateInfo,
+} from '@/lib/appUpdates';
 import {
   backupToGoogleDrive,
   ENABLE_GOOGLE_FEATURES,
@@ -86,6 +92,8 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
   const [localBusy, setLocalBusy] = useState<'save' | 'restore' | 'share' | 'import' | null>(null);
   const [showImportBox, setShowImportBox] = useState(false);
   const [importJsonText, setImportJsonText] = useState('');
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const updateInfo = getAppUpdateInfo();
 
   useEffect(() => {
     if (!visible) return;
@@ -327,6 +335,35 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
   const handleOpenSystemSoundSettings = () => {
     if (Platform.OS === 'web') return;
     Linking.openSettings().catch(() => {});
+  };
+
+  const handleCheckOtaUpdate = async () => {
+    setCheckingUpdate(true);
+    try {
+      const res = await checkAndFetchOtaUpdate();
+      if (res.status === 'downloaded') {
+        Alert.alert(
+          'Actualización lista',
+          'Se descargó una nueva versión de GymHabs. ¿Quieres reiniciar la app ahora para aplicarla?',
+          [
+            { text: 'Más tarde', style: 'cancel' },
+            {
+              text: 'Actualizar ahora',
+              onPress: () => {
+                applyOtaUpdateNow().catch(() => {});
+              },
+            },
+          ]
+        );
+      } else {
+        Alert.alert(
+          res.status === 'up-to-date' ? 'App al día' : 'Actualizaciones',
+          res.message
+        );
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
   };
 
   const handleSavePrefs = async () => {
@@ -959,6 +996,48 @@ export function SettingsModal({ visible, onClose }: SettingsModalProps) {
                   </Text>
                 </Pressable>
               </View>
+            </View>
+          </View>
+
+          {/* 8. Actualizaciones de la app (OTA) */}
+          <View style={styles.section}>
+            <View style={styles.labelRow}>
+              <Download size={15} color={accent} />
+              <Text style={[styles.label, { color: theme.textMuted }]}>
+                Actualizaciones de la app
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.driveCard,
+                { backgroundColor: theme.card, borderColor: theme.cardBorder },
+              ]}>
+              <Text style={[styles.driveMeta, { color: theme.textMuted }]}>
+                Versión {updateInfo.appVersion} · Canal {updateInfo.channel}
+                {updateInfo.updateId ? ` · Parche ${updateInfo.updateId}` : ''}
+              </Text>
+              <Pressable
+                onPress={handleCheckOtaUpdate}
+                disabled={checkingUpdate}
+                style={[
+                  styles.helperBtn,
+                  {
+                    backgroundColor: theme.bg,
+                    borderColor: theme.cardBorder,
+                    opacity: checkingUpdate ? 0.7 : 1,
+                  },
+                ]}>
+                {checkingUpdate ? (
+                  <ActivityIndicator size="small" color={accent} />
+                ) : (
+                  <>
+                    <RefreshCw size={14} color={accent} />
+                    <Text style={[styles.helperBtnText, { color: theme.text }]}>
+                      Buscar actualizaciones
+                    </Text>
+                  </>
+                )}
+              </Pressable>
             </View>
           </View>
 
